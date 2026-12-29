@@ -27,10 +27,20 @@ rules:
 - apiGroups:
   - ""
   resources:
+  - namespaces
   - pods
   verbs:
   - get
   - list
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - list
+  - patch
   - watch
 - apiGroups:
   - ack.cuppett.dev
@@ -59,6 +69,72 @@ rules:
   - patch
   - update
 - apiGroups:
+  - acm.services.k8s.aws
+  resources:
+  - acmedomainvalidations
+  - acmeendpoints
+  - acmeexternalaccountbindings
+  - certificates
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - acm.services.k8s.aws
+  resources:
+  - acmedomainvalidations/status
+  - acmeendpoints/status
+  - acmeexternalaccountbindings/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - acm.services.k8s.aws
+  resources:
+  - certificates/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - acmpca.services.k8s.aws
+  resources:
+  - certificateauthorities
+  - certificateauthorityactivations
+  - certificates
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - acmpca.services.k8s.aws
+  resources:
+  - certificateauthorities/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - acmpca.services.k8s.aws
+  resources:
+  - certificateauthorityactivations/status
+  - certificates/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
   - apiextensions.k8s.io
   resources:
   - customresourcedefinitions
@@ -69,6 +145,112 @@ rules:
   - patch
   - update
   - watch
+- apiGroups:
+  - apigateway.services.k8s.aws
+  resources:
+  - apiintegrationresponses
+  - apikeys
+  - apimethodresponses
+  - authorizers
+  - deployments
+  - integrations
+  - methods
+  - resources
+  - restapis
+  - stages
+  - vpclinks
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - apigateway.services.k8s.aws
+  resources:
+  - apiintegrationresponses/status
+  - apikeys/status
+  - apimethodresponses/status
+  - authorizers/status
+  - deployments/status
+  - integrations/status
+  - methods/status
+  - resources/status
+  - stages/status
+  - vpclinks/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - apigateway.services.k8s.aws
+  resources:
+  - restapis/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - apigatewayv2.services.k8s.aws
+  resources:
+  - apimappings
+  - apis
+  - authorizers
+  - deployments
+  - domainnames
+  - integrations
+  - routes
+  - stages
+  - vpclinks
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - apigatewayv2.services.k8s.aws
+  resources:
+  - apimappings/status
+  - apis/status
+  - authorizers/status
+  - deployments/status
+  - domainnames/status
+  - integrations/status
+  - routes/status
+  - stages/status
+  - vpclinks/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - applicationautoscaling.services.k8s.aws
+  resources:
+  - scalabletargets
+  - scalingpolicies
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - applicationautoscaling.services.k8s.aws
+  resources:
+  - scalabletargets/status
+  - scalingpolicies/status
+  verbs:
+  - get
+  - patch
+  - update
 - apiGroups:
   - apps
   resources:
@@ -82,6 +264,339 @@ rules:
   - update
   - watch
 - apiGroups:
+  - athena.services.k8s.aws
+  resources:
+  - datacatalogs
+  - preparedstatements
+  - workgroups
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - athena.services.k8s.aws
+  resources:
+  - datacatalogs/status
+  - preparedstatements/status
+  - workgroups/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - autoscaling.services.k8s.aws
+  resources:
+  - autoscalinggroups
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - autoscaling.services.k8s.aws
+  resources:
+  - autoscalinggroups/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - backup.services.k8s.aws
+  resources:
+  - backupplans
+  - backupselections
+  - backupvaults
+  - logicallyairgappedbackupvaults
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - backup.services.k8s.aws
+  resources:
+  - backupplans/status
+  - backupselections/status
+  - backupvaults/status
+  - logicallyairgappedbackupvaults/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - bedrock.services.k8s.aws
+  resources:
+  - inferenceprofiles
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - bedrock.services.k8s.aws
+  resources:
+  - inferenceprofiles/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - bedrockagent.services.k8s.aws
+  resources:
+  - agents
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - bedrockagent.services.k8s.aws
+  resources:
+  - agents/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - bedrockagentcorecontrol.services.k8s.aws
+  resources:
+  - agentruntimeendpoints
+  - agentruntimes
+  - apikeycredentialproviders
+  - browserprofiles
+  - browsers
+  - codeinterpreters
+  - gatewayratelimits
+  - gateways
+  - gatewaytargets
+  - harnessendpoints
+  - harnesses
+  - memories
+  - policies
+  - policyengines
+  - workloadidentities
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - bedrockagentcorecontrol.services.k8s.aws
+  resources:
+  - agentruntimeendpoints/status
+  - agentruntimes/status
+  - apikeycredentialproviders/status
+  - browserprofiles/status
+  - browsers/status
+  - codeinterpreters/status
+  - gatewayratelimits/status
+  - gateways/status
+  - gatewaytargets/status
+  - harnessendpoints/status
+  - harnesses/status
+  - memories/status
+  - policies/status
+  - policyengines/status
+  - workloadidentities/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - cloudfront.services.k8s.aws
+  resources:
+  - cachepolicies
+  - connectiongroups
+  - distributions
+  - distributiontenants
+  - functions
+  - originaccesscontrols
+  - originrequestpolicies
+  - responseheaderspolicies
+  - vpcorigins
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - cloudfront.services.k8s.aws
+  resources:
+  - cachepolicies/status
+  - connectiongroups/status
+  - distributions/status
+  - distributiontenants/status
+  - functions/status
+  - originaccesscontrols/status
+  - originrequestpolicies/status
+  - responseheaderspolicies/status
+  - vpcorigins/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - cloudtrail.services.k8s.aws
+  resources:
+  - eventdatastores
+  - trails
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - cloudtrail.services.k8s.aws
+  resources:
+  - eventdatastores/status
+  - trails/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - cloudwatch.services.k8s.aws
+  resources:
+  - dashboards
+  - metricalarms
+  - metricstreams
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - cloudwatch.services.k8s.aws
+  resources:
+  - dashboards/status
+  - metricalarms/status
+  - metricstreams/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - cloudwatchlogs.services.k8s.aws
+  resources:
+  - deliveries
+  - deliverydestinationpolicies
+  - deliverydestinations
+  - deliverysources
+  - loggroups
+  - resourcepolicies
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - cloudwatchlogs.services.k8s.aws
+  resources:
+  - deliveries/status
+  - deliverydestinationpolicies/status
+  - deliverydestinations/status
+  - deliverysources/status
+  - resourcepolicies/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - cloudwatchlogs.services.k8s.aws
+  resources:
+  - loggroups/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - codeartifact.services.k8s.aws
+  resources:
+  - domains
+  - packagegroups
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - codeartifact.services.k8s.aws
+  resources:
+  - domains/status
+  - packagegroups/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - cognitoidentityprovider.services.k8s.aws
+  resources:
+  - resourceservers
+  - userpoolclients
+  - userpools
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - cognitoidentityprovider.services.k8s.aws
+  resources:
+  - resourceservers/status
+  - userpoolclients/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - cognitoidentityprovider.services.k8s.aws
+  resources:
+  - userpools/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
   - coordination.k8s.io
   resources:
   - leases
@@ -94,6 +609,943 @@ rules:
   - update
   - watch
 - apiGroups:
+  - dms.services.k8s.aws
+  resources:
+  - certificates
+  - endpoints
+  - eventsubscriptions
+  - replicationinstances
+  - replicationsubnetgroups
+  - replicationtasks
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - dms.services.k8s.aws
+  resources:
+  - certificates/status
+  - endpoints/status
+  - eventsubscriptions/status
+  - replicationinstances/status
+  - replicationsubnetgroups/status
+  - replicationtasks/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - documentdb.services.k8s.aws
+  resources:
+  - dbclusters
+  - dbinstances
+  - dbsubnetgroups
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - documentdb.services.k8s.aws
+  resources:
+  - dbclusters/status
+  - dbinstances/status
+  - dbsubnetgroups/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - dsql.services.k8s.aws
+  resources:
+  - clusters
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - dsql.services.k8s.aws
+  resources:
+  - clusters/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - dynamodb.services.k8s.aws
+  resources:
+  - backups
+  - globaltables
+  - tables
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - dynamodb.services.k8s.aws
+  resources:
+  - backups/status
+  - globaltables/status
+  - tables/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ec2.services.k8s.aws
+  resources:
+  - capacityreservations
+  - dhcpoptions
+  - egressonlyinternetgateways
+  - elasticipaddresses
+  - flowlogs
+  - instances
+  - internetgateways
+  - launchtemplates
+  - managedprefixlists
+  - natgateways
+  - networkacls
+  - routetables
+  - securitygroups
+  - subnets
+  - transitgateways
+  - transitgatewayvpcattachments
+  - vpcendpoints
+  - vpcendpointserviceconfigurations
+  - vpcpeeringconnections
+  - vpcs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ec2.services.k8s.aws
+  resources:
+  - capacityreservations/status
+  - instances/status
+  - routetables/status
+  - securitygroups/status
+  - subnets/status
+  - vpcendpoints/status
+  - vpcs/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - ec2.services.k8s.aws
+  resources:
+  - dhcpoptions/status
+  - egressonlyinternetgateways/status
+  - elasticipaddresses/status
+  - flowlogs/status
+  - internetgateways/status
+  - launchtemplates/status
+  - managedprefixlists/status
+  - natgateways/status
+  - networkacls/status
+  - transitgateways/status
+  - transitgatewayvpcattachments/status
+  - vpcendpointserviceconfigurations/status
+  - vpcpeeringconnections/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ecr.services.k8s.aws
+  resources:
+  - pullthroughcacherules
+  - repositories
+  - repositorycreationtemplates
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ecr.services.k8s.aws
+  resources:
+  - pullthroughcacherules/status
+  - repositories/status
+  - repositorycreationtemplates/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ecrpublic.services.k8s.aws
+  resources:
+  - repositories
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ecrpublic.services.k8s.aws
+  resources:
+  - repositories/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ecs.services.k8s.aws
+  resources:
+  - capacityproviders
+  - clusters
+  - services
+  - taskdefinitions
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ecs.services.k8s.aws
+  resources:
+  - capacityproviders/status
+  - clusters/status
+  - services/status
+  - taskdefinitions/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - efs.services.k8s.aws
+  resources:
+  - accesspoints/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - efs.services.k8s.aws
+  resources:
+  - filesystems/status
+  - mounttargets/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - efs.services.k8s.aws
+  - s3files.services.k8s.aws
+  resources:
+  - accesspoints
+  - filesystems
+  - mounttargets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - eks.services.k8s.aws
+  resources:
+  - accessentries
+  - addons
+  - capabilities
+  - clusters
+  - fargateprofiles
+  - identityproviderconfigs
+  - nodegroups
+  - podidentityassociations
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - eks.services.k8s.aws
+  resources:
+  - accessentries/status
+  - addons/status
+  - capabilities/status
+  - clusters/status
+  - fargateprofiles/status
+  - identityproviderconfigs/status
+  - nodegroups/status
+  - podidentityassociations/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - elasticache.services.k8s.aws
+  resources:
+  - cacheclusters
+  - cacheparametergroups
+  - cachesubnetgroups
+  - replicationgroups
+  - serverlesscaches
+  - serverlesscachesnapshots
+  - snapshots
+  - usergroups
+  - users
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - elasticache.services.k8s.aws
+  resources:
+  - cacheclusters/status
+  - cacheparametergroups/status
+  - cachesubnetgroups/status
+  - replicationgroups/status
+  - serverlesscaches/status
+  - serverlesscachesnapshots/status
+  - snapshots/status
+  - usergroups/status
+  - users/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - elbv2.services.k8s.aws
+  resources:
+  - listeners
+  - loadbalancers
+  - rules
+  - targetgroups
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - elbv2.services.k8s.aws
+  resources:
+  - listeners/status
+  - loadbalancers/status
+  - targetgroups/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - elbv2.services.k8s.aws
+  - recyclebin.services.k8s.aws
+  resources:
+  - rules/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - emr.services.k8s.aws
+  resources:
+  - securityconfigurations
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - emr.services.k8s.aws
+  resources:
+  - securityconfigurations/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - emrcontainers.services.k8s.aws
+  resources:
+  - jobruns
+  - virtualclusters
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - emrcontainers.services.k8s.aws
+  resources:
+  - jobruns/status
+  - virtualclusters/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - emrserverless.services.k8s.aws
+  resources:
+  - applications
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - emrserverless.services.k8s.aws
+  resources:
+  - applications/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - eventbridge.services.k8s.aws
+  resources:
+  - archives
+  - endpoints
+  - eventbuses
+  - rules
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - eventbridge.services.k8s.aws
+  resources:
+  - archives/status
+  - endpoints/status
+  - eventbuses/status
+  - rules/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - firehose.services.k8s.aws
+  resources:
+  - deliverystreams
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - firehose.services.k8s.aws
+  resources:
+  - deliverystreams/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - fsx.services.k8s.aws
+  resources:
+  - backups
+  - datarepositoryassociations
+  - filesystems
+  - snapshots
+  - storagevirtualmachines
+  - volumes
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - fsx.services.k8s.aws
+  resources:
+  - backups/status
+  - datarepositoryassociations/status
+  - filesystems/status
+  - snapshots/status
+  - storagevirtualmachines/status
+  - volumes/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - glue.services.k8s.aws
+  resources:
+  - databases
+  - jobs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - glue.services.k8s.aws
+  resources:
+  - databases/status
+  - jobs/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - iam.services.k8s.aws
+  resources:
+  - groups
+  - instanceprofiles
+  - openidconnectproviders
+  - policies
+  - roles
+  - servicelinkedroles
+  - users
+  - workloadidentityproviders
+  - workloadidentitytemplates
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - iam.services.k8s.aws
+  resources:
+  - groups/status
+  - openidconnectproviders/status
+  - users/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - iam.services.k8s.aws
+  resources:
+  - instanceprofiles/status
+  - policies/status
+  - roles/status
+  - servicelinkedroles/status
+  - workloadidentityproviders/status
+  - workloadidentitytemplates/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - kafka.services.k8s.aws
+  resources:
+  - clusters
+  - configurations
+  - serverlessclusters
+  - vpcconnections
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - kafka.services.k8s.aws
+  resources:
+  - clusters/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - kafka.services.k8s.aws
+  resources:
+  - configurations/status
+  - serverlessclusters/status
+  - vpcconnections/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - keyspaces.services.k8s.aws
+  resources:
+  - keyspaces
+  - tables
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - keyspaces.services.k8s.aws
+  resources:
+  - keyspaces/status
+  - tables/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - kinesis.services.k8s.aws
+  resources:
+  - streams
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - kinesis.services.k8s.aws
+  resources:
+  - streams/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - kms.services.k8s.aws
+  resources:
+  - aliases
+  - grants
+  - keys
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - kms.services.k8s.aws
+  resources:
+  - aliases/status
+  - grants/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - kms.services.k8s.aws
+  resources:
+  - keys/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - lambda.services.k8s.aws
+  resources:
+  - aliases
+  - codesigningconfigs
+  - eventsourcemappings
+  - functions
+  - functionurlconfigs
+  - layerversions
+  - versions
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - lambda.services.k8s.aws
+  resources:
+  - aliases/status
+  - codesigningconfigs/status
+  - eventsourcemappings/status
+  - functions/status
+  - functionurlconfigs/status
+  - layerversions/status
+  - versions/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - lambdamicrovms.services.k8s.aws
+  resources:
+  - microvmimages
+  - microvms
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - lambdamicrovms.services.k8s.aws
+  resources:
+  - microvmimages/status
+  - microvms/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - memorydb.services.k8s.aws
+  resources:
+  - acls
+  - clusters
+  - parametergroups
+  - snapshots
+  - subnetgroups
+  - users
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - memorydb.services.k8s.aws
+  resources:
+  - acls/status
+  - clusters/status
+  - parametergroups/status
+  - snapshots/status
+  - subnetgroups/status
+  - users/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - mq.services.k8s.aws
+  resources:
+  - brokers
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - mq.services.k8s.aws
+  resources:
+  - brokers/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - mwaa.services.k8s.aws
+  resources:
+  - environments
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - mwaa.services.k8s.aws
+  resources:
+  - environments/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - mwaaserverless.services.k8s.aws
+  resources:
+  - workflows
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - mwaaserverless.services.k8s.aws
+  resources:
+  - workflows/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - networkfirewall.services.k8s.aws
+  resources:
+  - firewallpolicies
+  - firewalls
+  - rulegroups
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - networkfirewall.services.k8s.aws
+  resources:
+  - firewallpolicies/status
+  - firewalls/status
+  - rulegroups/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - networkmanager.services.k8s.aws
+  resources:
+  - globalnetworks
+  - vpcattachments
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - networkmanager.services.k8s.aws
+  resources:
+  - globalnetworks/status
+  - vpcattachments/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - opensearchserverless.services.k8s.aws
+  resources:
+  - accesspolicies
+  - collectiongroups
+  - collections
+  - lifecyclepolicies
+  - securitypolicies
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - opensearchserverless.services.k8s.aws
+  resources:
+  - accesspolicies/status
+  - collectiongroups/status
+  - collections/status
+  - lifecyclepolicies/status
+  - securitypolicies/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - opensearchservice.services.k8s.aws
+  resources:
+  - domains
+  - vpcendpointaccesses
+  - vpcendpoints
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - opensearchservice.services.k8s.aws
+  resources:
+  - domains/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - opensearchservice.services.k8s.aws
+  resources:
+  - vpcendpointaccesses/status
+  - vpcendpoints/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
   - operators.coreos.com
   resources:
   - clusterserviceversions
@@ -103,10 +1555,10 @@ rules:
   - list
   - watch
 - apiGroups:
-  - rbac.authorization.k8s.io
+  - organizations.services.k8s.aws
   resources:
-  - clusterrolebindings
-  - rolebindings
+  - accounts
+  - organizationalunits
   verbs:
   - create
   - delete
@@ -116,17 +1568,604 @@ rules:
   - update
   - watch
 - apiGroups:
-  - rbac.authorization.k8s.io
+  - organizations.services.k8s.aws
   resources:
-  - clusterroles
-  - roles
+  - accounts/status
+  - organizationalunits/status
   verbs:
-  - bind
+  - get
+  - patch
+  - update
+- apiGroups:
+  - pipes.services.k8s.aws
+  resources:
+  - pipes
+  verbs:
   - create
   - delete
-  - escalate
   - get
   - list
   - patch
   - update
   - watch
+- apiGroups:
+  - pipes.services.k8s.aws
+  resources:
+  - pipes/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - prometheusservice.services.k8s.aws
+  resources:
+  - alertmanagerdefinitions
+  - loggingconfigurations
+  - rulegroupsnamespaces
+  - workspaces
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - prometheusservice.services.k8s.aws
+  resources:
+  - alertmanagerdefinitions/status
+  - loggingconfigurations/status
+  - rulegroupsnamespaces/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - prometheusservice.services.k8s.aws
+  resources:
+  - workspaces/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - quicksight.services.k8s.aws
+  resources:
+  - analyses
+  - dashboards
+  - datasets
+  - datasources
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - quicksight.services.k8s.aws
+  resources:
+  - analyses/status
+  - dashboards/status
+  - datasets/status
+  - datasources/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ram.services.k8s.aws
+  resources:
+  - permissions
+  - resourceshares
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ram.services.k8s.aws
+  resources:
+  - permissions/status
+  - resourceshares/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - clusterrolebindings
+  - clusterroles
+  - rolebindings
+  - roles
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - rds.services.k8s.aws
+  resources:
+  - dbclusterendpoints
+  - dbclusterparametergroups
+  - dbclusters
+  - dbclustersnapshots
+  - dbinstances
+  - dbparametergroups
+  - dbproxies
+  - dbsnapshots
+  - dbsubnetgroups
+  - globalclusters
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - rds.services.k8s.aws
+  resources:
+  - dbclusterendpoints/status
+  - dbclusterparametergroups/status
+  - dbclusters/status
+  - dbclustersnapshots/status
+  - dbparametergroups/status
+  - dbproxies/status
+  - dbsnapshots/status
+  - dbsubnetgroups/status
+  - globalclusters/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - rds.services.k8s.aws
+  resources:
+  - dbinstances/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - recyclebin.services.k8s.aws
+  resources:
+  - rules
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - route53.services.k8s.aws
+  resources:
+  - healthchecks
+  - hostedzones
+  - recordsets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - route53.services.k8s.aws
+  resources:
+  - healthchecks/status
+  - recordsets/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - route53.services.k8s.aws
+  resources:
+  - hostedzones/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - route53resolver.services.k8s.aws
+  resources:
+  - resolverendpoints
+  - resolverquerylogconfigassociations
+  - resolverquerylogconfigs
+  - resolverruleassociations
+  - resolverrules
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - route53resolver.services.k8s.aws
+  resources:
+  - resolverendpoints/status
+  - resolverquerylogconfigassociations/status
+  - resolverquerylogconfigs/status
+  - resolverruleassociations/status
+  - resolverrules/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - s3.services.k8s.aws
+  resources:
+  - buckets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - s3.services.k8s.aws
+  resources:
+  - buckets/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - s3control.services.k8s.aws
+  resources:
+  - accesspoints
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - s3control.services.k8s.aws
+  resources:
+  - accesspoints/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - s3files.services.k8s.aws
+  resources:
+  - accesspoints/status
+  - filesystems/status
+  - mounttargets/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - s3tables.services.k8s.aws
+  resources:
+  - namespaces
+  - tablebuckets
+  - tables
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - s3tables.services.k8s.aws
+  resources:
+  - namespaces/status
+  - tablebuckets/status
+  - tables/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - s3vectors.services.k8s.aws
+  resources:
+  - indices
+  - vectorbuckets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - s3vectors.services.k8s.aws
+  resources:
+  - indices/status
+  - vectorbuckets/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - sagemaker.services.k8s.aws
+  resources:
+  - apps
+  - dataqualityjobdefinitions
+  - domains
+  - endpointconfigs
+  - endpoints
+  - featuregroups
+  - hyperparametertuningjobs
+  - inferencecomponents
+  - labelingjobs
+  - modelbiasjobdefinitions
+  - modelexplainabilityjobdefinitions
+  - modelpackagegroups
+  - modelpackages
+  - modelqualityjobdefinitions
+  - models
+  - monitoringschedules
+  - notebookinstancelifecycleconfigs
+  - notebookinstances
+  - pipelineexecutions
+  - pipelines
+  - processingjobs
+  - projects
+  - spaces
+  - trainingjobs
+  - transformjobs
+  - userprofiles
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - sagemaker.services.k8s.aws
+  resources:
+  - apps/status
+  - dataqualityjobdefinitions/status
+  - domains/status
+  - endpointconfigs/status
+  - endpoints/status
+  - featuregroups/status
+  - hyperparametertuningjobs/status
+  - inferencecomponents/status
+  - labelingjobs/status
+  - modelbiasjobdefinitions/status
+  - modelexplainabilityjobdefinitions/status
+  - modelpackagegroups/status
+  - modelpackages/status
+  - modelqualityjobdefinitions/status
+  - models/status
+  - monitoringschedules/status
+  - notebookinstancelifecycleconfigs/status
+  - notebookinstances/status
+  - pipelineexecutions/status
+  - pipelines/status
+  - processingjobs/status
+  - projects/status
+  - spaces/status
+  - trainingjobs/status
+  - transformjobs/status
+  - userprofiles/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - secretsmanager.services.k8s.aws
+  resources:
+  - secrets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - secretsmanager.services.k8s.aws
+  resources:
+  - secrets/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - services.k8s.aws
+  resources:
+  - fieldexports
+  - iamroleselectors
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - services.k8s.aws
+  resources:
+  - fieldexports/status
+  - iamroleselectors/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ses.services.k8s.aws
+  resources:
+  - configurationsets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ses.services.k8s.aws
+  resources:
+  - configurationsets/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - sfn.services.k8s.aws
+  resources:
+  - activities
+  - statemachinealiases
+  - statemachines
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - sfn.services.k8s.aws
+  resources:
+  - activities/status
+  - statemachinealiases/status
+  - statemachines/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - sns.services.k8s.aws
+  resources:
+  - platformapplications
+  - platformendpoints
+  - subscriptions
+  - topics
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - sns.services.k8s.aws
+  resources:
+  - platformapplications/status
+  - platformendpoints/status
+  - subscriptions/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - sns.services.k8s.aws
+  resources:
+  - topics/status
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+- apiGroups:
+  - sqs.services.k8s.aws
+  resources:
+  - queues
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - sqs.services.k8s.aws
+  resources:
+  - queues/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ssm.services.k8s.aws
+  resources:
+  - documents
+  - parameters
+  - patchbaselines
+  - resourcedatasyncs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ssm.services.k8s.aws
+  resources:
+  - documents/status
+  - parameters/status
+  - patchbaselines/status
+  - resourcedatasyncs/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - wafv2.services.k8s.aws
+  resources:
+  - ipsets
+  - rulegroups
+  - webacls
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - wafv2.services.k8s.aws
+  resources:
+  - ipsets/status
+  - rulegroups/status
+  - webacls/status
+  verbs:
+  - get
+  - patch
+  - update

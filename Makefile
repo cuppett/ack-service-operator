@@ -113,8 +113,9 @@ build: manifests generate fmt vet ## Build manager binary.
 	go build -o bin/manager cmd/main.go
 
 .PHONY: sync-lockfile
-sync-lockfile: ## Sync all ACK service controllers from community-operators-prod into internal/lockfile/.
+sync-lockfile: ## Sync all ACK service controllers from community-operators-prod into internal/lockfile/ and refresh RBAC manifests.
 	go run ./cmd/lockfile-sync
+	$(MAKE) manifests
 
 .PHONY: run
 run: manifests generate fmt vet ## Run a controller from your host.

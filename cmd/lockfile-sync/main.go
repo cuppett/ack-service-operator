@@ -128,18 +128,38 @@ type serviceParseResult struct {
 
 func main() {
 	var (
-		repoURL    string
-		sourceDir  string
-		outDir     string
-		workers    int
-		skipDigest bool
+		repoURL      string
+		sourceDir    string
+		outDir       string
+		rbacOutFile  string
+		fromLockfile bool
+		workers      int
+		skipDigest   bool
 	)
 	flag.StringVar(&repoURL, "repo", defaultCatalogRepo, "Git repository URL for community-operators-prod")
 	flag.StringVar(&sourceDir, "source-dir", "", "Optional local checkout of community-operators-prod (skips git clone)")
 	flag.StringVar(&outDir, "out-dir", "internal/lockfile", "Output directory containing lockfile.yaml and crds/")
+	flag.StringVar(&rbacOutFile, "rbac-out", "internal/controller/zz_generated_lockfile_rbac.go", "Generated Go file holding kubebuilder RBAC markers for delegated service rules")
+	flag.BoolVar(&fromLockfile, "from-lockfile", false, "Regenerate RBAC markers from existing out-dir/lockfile.yaml without syncing upstream")
 	flag.IntVar(&workers, "workers", 12, "Concurrent digest inspection workers")
 	flag.BoolVar(&skipDigest, "skip-digest-resolve", false, "Skip skopeo digest resolution (for offline testing only)")
 	flag.Parse()
+
+	if fromLockfile {
+		raw, err := os.ReadFile(filepath.Join(outDir, "lockfile.yaml"))
+		if err != nil {
+			fatalf("read lockfile.yaml: %v", err)
+		}
+		var lf lockfile.Lockfile
+		if err := yaml.Unmarshal(raw, &lf); err != nil {
+			fatalf("parse lockfile.yaml: %v", err)
+		}
+		if err := writeDelegatedRBACMarkers(rbacOutFile, &lf); err != nil {
+			fatalf("write delegated RBAC markers: %v", err)
+		}
+		fmt.Printf("Wrote %s from existing lockfile (%d services)\n", rbacOutFile, len(lf.Services))
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
@@ -274,9 +294,108 @@ func main() {
 	if err := os.WriteFile(outPath, outBytes, 0o644); err != nil {
 		fatalf("write %s: %v", outPath, err)
 	}
+	if err := writeDelegatedRBACMarkers(rbacOutFile, &lf); err != nil {
+		fatalf("write delegated RBAC markers: %v", err)
+	}
 
-	fmt.Printf("Wrote %s (%d services, %d service CRDs + %d shared CRDs)\n",
-		outPath, len(lf.Services), totalCRDs, len(sharedCRDs))
+	fmt.Printf("Wrote %s (%d services, %d service CRDs + %d shared CRDs) and %s\n",
+		outPath, len(lf.Services), totalCRDs, len(sharedCRDs), rbacOutFile)
+}
+
+// writeDelegatedRBACMarkers emits a generated Go file containing // +kubebuilder:rbac
+// markers covering the exact deduplicated union of all service NamespaceRules and
+// ClusterRules in lf. This lets the manager create and bind per-service child Roles and
+// ClusterRoles under Kubernetes's native RBAC subset rule without holding bind or escalate.
+func writeDelegatedRBACMarkers(outFile string, lf *lockfile.Lockfile) error {
+	// group -> resource -> set of verbs
+	perms := make(map[string]map[string]map[string]struct{})
+	addRules := func(rules []rbacv1.PolicyRule) error {
+		for _, r := range rules {
+			for _, g := range r.APIGroups {
+				if g == "*" {
+					return fmt.Errorf("wildcard apiGroup is forbidden in delegated ACK RBAC")
+				}
+				if perms[g] == nil {
+					perms[g] = make(map[string]map[string]struct{})
+				}
+				for _, res := range r.Resources {
+					if res == "*" {
+						return fmt.Errorf("wildcard resource is forbidden in delegated ACK RBAC (group=%q)", g)
+					}
+					if perms[g][res] == nil {
+						perms[g][res] = make(map[string]struct{})
+					}
+					for _, v := range r.Verbs {
+						if v == "*" || v == "bind" || v == "escalate" {
+							return fmt.Errorf("forbidden verb %q in delegated ACK RBAC (group=%q resource=%q)", v, g, res)
+						}
+						perms[g][res][v] = struct{}{}
+					}
+				}
+			}
+		}
+		return nil
+	}
+
+	svcNames := make([]string, 0, len(lf.Services))
+	for name := range lf.Services {
+		svcNames = append(svcNames, name)
+	}
+	sort.Strings(svcNames)
+	for _, name := range svcNames {
+		entry := lf.Services[name]
+		if err := addRules(entry.NamespaceRules); err != nil {
+			return fmt.Errorf("service %s namespaceRules: %w", name, err)
+		}
+		if err := addRules(entry.ClusterRules); err != nil {
+			return fmt.Errorf("service %s clusterRules: %w", name, err)
+		}
+	}
+
+	// Group resources sharing the exact same (apiGroup, sorted verbs) to keep markers compact.
+	type gvKey struct {
+		group string
+		verbs string
+	}
+	grouped := make(map[gvKey][]string)
+	for g, resMap := range perms {
+		for res, vSet := range resMap {
+			verbs := make([]string, 0, len(vSet))
+			for v := range vSet {
+				verbs = append(verbs, v)
+			}
+			sort.Strings(verbs)
+			key := gvKey{group: g, verbs: strings.Join(verbs, ";")}
+			grouped[key] = append(grouped[key], res)
+		}
+	}
+
+	keys := make([]gvKey, 0, len(grouped))
+	for k := range grouped {
+		sort.Strings(grouped[k])
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].group != keys[j].group {
+			return keys[i].group < keys[j].group
+		}
+		return keys[i].verbs < keys[j].verbs
+	})
+
+	var buf bytes.Buffer
+	buf.WriteString("// Code generated by cmd/lockfile-sync; DO NOT EDIT.\n")
+	buf.WriteString("// Delegated RBAC union for all ACK service controllers pinned in internal/lockfile/lockfile.yaml.\n")
+	buf.WriteString("// Holding this explicit subset allows Kubernetes RBAC delegation without bind or escalate.\n\n")
+	buf.WriteString("package controller\n\n")
+	for _, k := range keys {
+		grp := k.group
+		if grp == "" {
+			grp = `""`
+		}
+		fmt.Fprintf(&buf, "// +kubebuilder:rbac:groups=%s,resources=%s,verbs=%s\n",
+			grp, strings.Join(grouped[k], ";"), k.verbs)
+	}
+	return os.WriteFile(outFile, buf.Bytes(), 0o644)
 }
 
 func processPackage(
