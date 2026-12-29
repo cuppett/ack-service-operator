@@ -1,0 +1,4 @@
+## Append samples of your project ##
+resources:
+- ack_v1alpha1_ackservicecontroller.yaml
+# +kubebuilder:scaffold:manifestskustomizesamples

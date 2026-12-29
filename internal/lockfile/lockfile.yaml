@@ -1,0 +1,82 @@
+schemaVersion: v1
+updatedAt: "2026-12-29T00:00:00Z"
+cadence: weekly-with-cve-fast-track
+sharedCRDs:
+  - services.k8s.aws_fieldexports.yaml
+  - services.k8s.aws_iamroleselectors.yaml
+services:
+  s3:
+    version: "1.17.0"
+    image: "public.ecr.aws/aws-controllers-k8s/s3-controller@sha256:620212efaa8a4efc5f847e7e2f69b967f498f4c5f78d77e0b27c8ab4c36ddaba"
+    chart: "oci://public.ecr.aws/aws-controllers-k8s/s3-chart"
+    legacyPackage: "ack-s3-controller"
+    crds:
+      - s3.services.k8s.aws_buckets.yaml
+    namespaceRules:
+      - apiGroups: ["coordination.k8s.io"]
+        resources: ["leases"]
+        verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+      - apiGroups: [""]
+        resources: ["events"]
+        verbs: ["create", "patch"]
+    clusterRules:
+      - apiGroups: [""]
+        resources: ["configmaps", "secrets"]
+        verbs: ["get", "list", "patch", "watch"]
+      - apiGroups: [""]
+        resources: ["namespaces"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["iam.services.k8s.aws"]
+        resources: ["roles", "roles/status"]
+        verbs: ["get", "list"]
+      - apiGroups: ["s3.services.k8s.aws"]
+        resources: ["buckets"]
+        verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+      - apiGroups: ["s3.services.k8s.aws"]
+        resources: ["buckets/status"]
+        verbs: ["get", "patch", "update"]
+      - apiGroups: ["services.k8s.aws"]
+        resources: ["fieldexports", "iamroleselectors"]
+        verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+      - apiGroups: ["services.k8s.aws"]
+        resources: ["fieldexports/status", "iamroleselectors/status"]
+        verbs: ["get", "patch", "update"]
+  sqs:
+    version: "1.11.0"
+    image: "public.ecr.aws/aws-controllers-k8s/sqs-controller@sha256:ea334338b6204f173477ae1f8b4c0264fb02b7929d9cac13b9140edfb80941fe"
+    chart: "oci://public.ecr.aws/aws-controllers-k8s/sqs-chart"
+    legacyPackage: "ack-sqs-controller"
+    crds:
+      - sqs.services.k8s.aws_queues.yaml
+    namespaceRules:
+      - apiGroups: ["coordination.k8s.io"]
+        resources: ["leases"]
+        verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+      - apiGroups: [""]
+        resources: ["events"]
+        verbs: ["create", "patch"]
+    clusterRules:
+      - apiGroups: [""]
+        resources: ["configmaps", "secrets"]
+        verbs: ["get", "list", "patch", "watch"]
+      - apiGroups: [""]
+        resources: ["namespaces"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["iam.services.k8s.aws"]
+        resources: ["policies", "policies/status"]
+        verbs: ["get", "list"]
+      - apiGroups: ["kms.services.k8s.aws"]
+        resources: ["keys", "keys/status"]
+        verbs: ["get", "list"]
+      - apiGroups: ["services.k8s.aws"]
+        resources: ["fieldexports", "iamroleselectors"]
+        verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+      - apiGroups: ["services.k8s.aws"]
+        resources: ["fieldexports/status", "iamroleselectors/status"]
+        verbs: ["get", "patch", "update"]
+      - apiGroups: ["sqs.services.k8s.aws"]
+        resources: ["queues"]
+        verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+      - apiGroups: ["sqs.services.k8s.aws"]
+        resources: ["queues/status"]
+        verbs: ["get", "patch", "update"]

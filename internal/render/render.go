@@ -1,0 +1,375 @@
+/*
+Copyright 2026 Stephen Cuppett.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package render
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/intstr"
+
+	ackv1alpha1 "github.com/cuppett/ack-service-operator/api/v1alpha1"
+	"github.com/cuppett/ack-service-operator/internal/lockfile"
+	"github.com/cuppett/ack-service-operator/internal/overlap"
+)
+
+const (
+	ManagedByValue   = "ack-service-operator"
+	ServiceLabel     = "ack.cuppett.dev/service"
+	InstanceLabel    = "ack.cuppett.dev/controller"
+	DefaultAudience  = "sts.amazonaws.com"
+	DefaultLogLevel  = "info"
+	DefaultFeatureGt = "ResourceAdoption=false,ReadOnlyResources=false"
+)
+
+// Bundle holds all Kubernetes objects managed for one ACKServiceController instance.
+type Bundle struct {
+	ServiceAccount     *corev1.ServiceAccount
+	ConfigMap          *corev1.ConfigMap
+	Role               *rbacv1.Role
+	RoleBinding        *rbacv1.RoleBinding
+	ClusterRole        *rbacv1.ClusterRole
+	ClusterRoleBinding *rbacv1.ClusterRoleBinding
+	Deployment         *appsv1.Deployment
+}
+
+// ResourceName returns the deterministic base name for managed child resources of a service.
+func ResourceName(service string) string {
+	return fmt.Sprintf("ack-%s-managed", service)
+}
+
+// ConfigMapName returns the deterministic ConfigMap name for a managed service.
+func ConfigMapName(service string) string {
+	return fmt.Sprintf("ack-%s-managed-config", service)
+}
+
+// Labels returns the standard identifying labels for all umbrella-managed child objects.
+func Labels(cr *ackv1alpha1.ACKServiceController) map[string]string {
+	return map[string]string{
+		"app.kubernetes.io/name":       ResourceName(cr.Spec.Service),
+		"app.kubernetes.io/instance":   cr.Name,
+		"app.kubernetes.io/part-of":    "ack-service-operator",
+		"app.kubernetes.io/managed-by": ManagedByValue,
+		overlap.ManagedByLabel:         ManagedByValue,
+		ServiceLabel:                   cr.Spec.Service,
+		InstanceLabel:                  cr.Name,
+	}
+}
+
+// ForController renders all child Kubernetes manifests for a single ACKServiceController.
+// replicas MUST be 0 whenever mode is Staged or overlap detection reports Blocked.
+func ForController(
+	cr *ackv1alpha1.ACKServiceController,
+	entry lockfile.ServiceEntry,
+	namespace string,
+	replicas int32,
+) *Bundle {
+	baseName := ResourceName(cr.Spec.Service)
+	cmName := ConfigMapName(cr.Spec.Service)
+	labels := Labels(cr)
+
+	audience := cr.Spec.IAM.Audience
+	if audience == "" {
+		audience = DefaultAudience
+	}
+
+	sa := &corev1.ServiceAccount{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      baseName,
+			Namespace: namespace,
+			Labels:    copyMap(labels),
+			Annotations: map[string]string{
+				"eks.amazonaws.com/role-arn": cr.Spec.IAM.RoleARN,
+				"eks.amazonaws.com/audience": audience,
+			},
+		},
+	}
+
+	logLevel := cr.Spec.Workload.LogLevel
+	if logLevel == "" {
+		logLevel = DefaultLogLevel
+	}
+	featureGates := cr.Spec.Workload.FeatureGates
+	if featureGates == "" {
+		featureGates = DefaultFeatureGt
+	}
+	watchNS := strings.Join(cr.Spec.WatchNamespaces, ",")
+
+	cmData := map[string]string{
+		"AWS_REGION":                             cr.Spec.Region,
+		"AWS_ENDPOINT_URL":                       cr.Spec.Workload.EndpointURL,
+		"ACK_ENABLE_DEVELOPMENT_LOGGING":         "false",
+		"ACK_LOG_LEVEL":                          logLevel,
+		"ACK_RESOURCE_TAGS":                      cr.Spec.Workload.ResourceTags,
+		"ACK_WATCH_NAMESPACE":                    watchNS,
+		"ENABLE_LEADER_ELECTION":                 strconv.FormatBool(cr.Spec.Workload.EnableLeaderElection),
+		"LEADER_ELECTION_NAMESPACE":              namespace,
+		"RECONCILE_DEFAULT_MAX_CONCURRENT_SYNCS": "1",
+		"FEATURE_GATES":                          featureGates,
+		"ENABLE_CARM":                            strconv.FormatBool(cr.Spec.Workload.EnableCARM),
+		"LAZY_BIND_RECONCILERS":                  "false",
+		"LAZY_BIND_RETRY_INTERVAL":               "10s",
+	}
+
+	cm := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cmName,
+			Namespace: namespace,
+			Labels:    copyMap(labels),
+		},
+		Data: cmData,
+	}
+
+	role := &rbacv1.Role{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      baseName,
+			Namespace: namespace,
+			Labels:    copyMap(labels),
+		},
+		Rules: deepCopyRules(entry.NamespaceRules),
+	}
+
+	roleBinding := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      baseName,
+			Namespace: namespace,
+			Labels:    copyMap(labels),
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: rbacv1.GroupName,
+			Kind:     "Role",
+			Name:     baseName,
+		},
+		Subjects: []rbacv1.Subject{
+			{
+				Kind:      rbacv1.ServiceAccountKind,
+				Name:      baseName,
+				Namespace: namespace,
+			},
+		},
+	}
+
+	clusterRole := &rbacv1.ClusterRole{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   baseName,
+			Labels: copyMap(labels),
+		},
+		Rules: deepCopyRules(entry.ClusterRules),
+	}
+
+	clusterRoleBinding := &rbacv1.ClusterRoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   baseName,
+			Labels: copyMap(labels),
+		},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: rbacv1.GroupName,
+			Kind:     "ClusterRole",
+			Name:     baseName,
+		},
+		Subjects: []rbacv1.Subject{
+			{
+				Kind:      rbacv1.ServiceAccountKind,
+				Name:      baseName,
+				Namespace: namespace,
+			},
+		},
+	}
+
+	env := make([]corev1.EnvVar, 0, len(cmData)+2)
+	env = append(env, corev1.EnvVar{
+		Name: "ACK_SYSTEM_NAMESPACE",
+		ValueFrom: &corev1.EnvVarSource{
+			FieldRef: &corev1.ObjectFieldSelector{
+				FieldPath: "metadata.namespace",
+			},
+		},
+	})
+	keys := make([]string, 0, len(cmData))
+	for k := range cmData {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		env = append(env, corev1.EnvVar{
+			Name: k,
+			ValueFrom: &corev1.EnvVarSource{
+				ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
+					LocalObjectReference: corev1.LocalObjectReference{Name: cmName},
+					Key:                  k,
+				},
+			},
+		})
+	}
+	// Block IMDS fallback so the controller can only authenticate via its dedicated STS role.
+	env = append(env, corev1.EnvVar{
+		Name:  "AWS_EC2_METADATA_DISABLED",
+		Value: "true",
+	})
+
+	resources := defaultResources()
+	if cr.Spec.Workload.Resources != nil {
+		resources = *cr.Spec.Workload.Resources.DeepCopy()
+	}
+
+	runAsNonRoot := true
+	allowPrivEsc := false
+	privileged := false
+	selectorLabels := map[string]string{
+		ServiceLabel:           cr.Spec.Service,
+		overlap.ManagedByLabel: ManagedByValue,
+	}
+
+	dep := &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      baseName,
+			Namespace: namespace,
+			Labels:    copyMap(labels),
+		},
+		Spec: appsv1.DeploymentSpec{
+			Replicas: &replicas,
+			Strategy: appsv1.DeploymentStrategy{
+				Type: appsv1.RecreateDeploymentStrategyType,
+			},
+			Selector: &metav1.LabelSelector{
+				MatchLabels: copyMap(selectorLabels),
+			},
+			Template: corev1.PodTemplateSpec{
+				ObjectMeta: metav1.ObjectMeta{
+					Labels: copyMap(labels),
+					Annotations: map[string]string{
+						"openshift.io/required-scc": "restricted-v2",
+					},
+				},
+				Spec: corev1.PodSpec{
+					ServiceAccountName: baseName,
+					NodeSelector:       copyMap(cr.Spec.Workload.NodeSelector),
+					SecurityContext: &corev1.PodSecurityContext{
+						RunAsNonRoot: &runAsNonRoot,
+						SeccompProfile: &corev1.SeccompProfile{
+							Type: corev1.SeccompProfileTypeRuntimeDefault,
+						},
+					},
+					Containers: []corev1.Container{
+						{
+							Name:    "controller",
+							Image:   entry.Image,
+							Command: []string{"./bin/controller"},
+							Args: []string{
+								"--aws-region", "$(AWS_REGION)",
+								"--aws-endpoint-url", "$(AWS_ENDPOINT_URL)",
+								"--enable-development-logging=$(ACK_ENABLE_DEVELOPMENT_LOGGING)",
+								"--log-level", "$(ACK_LOG_LEVEL)",
+								"--resource-tags", "$(ACK_RESOURCE_TAGS)",
+								"--watch-namespace", "$(ACK_WATCH_NAMESPACE)",
+								"--enable-leader-election=$(ENABLE_LEADER_ELECTION)",
+								"--leader-election-namespace", "$(LEADER_ELECTION_NAMESPACE)",
+								"--reconcile-default-max-concurrent-syncs", "$(RECONCILE_DEFAULT_MAX_CONCURRENT_SYNCS)",
+								"--feature-gates", "$(FEATURE_GATES)",
+								"--enable-carm=$(ENABLE_CARM)",
+								"--lazy-bind-reconcilers=$(LAZY_BIND_RECONCILERS)",
+								"--lazy-bind-retry-interval", "$(LAZY_BIND_RETRY_INTERVAL)",
+							},
+							Env: env,
+							Ports: []corev1.ContainerPort{
+								{Name: "http", ContainerPort: 8080, Protocol: corev1.ProtocolTCP},
+							},
+							LivenessProbe: &corev1.Probe{
+								ProbeHandler: corev1.ProbeHandler{
+									HTTPGet: &corev1.HTTPGetAction{
+										Path: "/healthz",
+										Port: intstr.FromInt32(8081),
+									},
+								},
+								InitialDelaySeconds: 15,
+								PeriodSeconds:       20,
+							},
+							ReadinessProbe: &corev1.Probe{
+								ProbeHandler: corev1.ProbeHandler{
+									HTTPGet: &corev1.HTTPGetAction{
+										Path: "/readyz",
+										Port: intstr.FromInt32(8081),
+									},
+								},
+								InitialDelaySeconds: 5,
+								PeriodSeconds:       10,
+							},
+							Resources: resources,
+							SecurityContext: &corev1.SecurityContext{
+								AllowPrivilegeEscalation: &allowPrivEsc,
+								Privileged:               &privileged,
+								RunAsNonRoot:             &runAsNonRoot,
+								Capabilities: &corev1.Capabilities{
+									Drop: []corev1.Capability{"ALL"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	return &Bundle{
+		ServiceAccount:     sa,
+		ConfigMap:          cm,
+		Role:               role,
+		RoleBinding:        roleBinding,
+		ClusterRole:        clusterRole,
+		ClusterRoleBinding: clusterRoleBinding,
+		Deployment:         dep,
+	}
+}
+
+func defaultResources() corev1.ResourceRequirements {
+	return corev1.ResourceRequirements{
+		Requests: corev1.ResourceList{
+			corev1.ResourceCPU:    resource.MustParse("100m"),
+			corev1.ResourceMemory: resource.MustParse("200Mi"),
+		},
+		Limits: corev1.ResourceList{
+			corev1.ResourceCPU:    resource.MustParse("100m"),
+			corev1.ResourceMemory: resource.MustParse("300Mi"),
+		},
+	}
+}
+
+func copyMap(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+
+func deepCopyRules(rules []rbacv1.PolicyRule) []rbacv1.PolicyRule {
+	out := make([]rbacv1.PolicyRule, len(rules))
+	for i := range rules {
+		rules[i].DeepCopyInto(&out[i])
+	}
+	return out
+}
