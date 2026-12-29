@@ -31,6 +31,12 @@ spec:
     mode: Apply
 ```
 
+## RBAC Personas
+
+- **Service Provider (`ClusterRole/ack-service-provider` + `Role/ack-service-provider-diagnostics` in `ack-system`):** cluster-wide CRUD on `ACKServiceController` and CARM `IAMRoleSelector`, plus read-only troubleshooting of child controller workloads/logs in the central operator namespace.
+- **Platform Auditor (`ClusterRole/ack-service-viewer`):** read-only visibility into `ACKServiceController` and `IAMRoleSelector`.
+- **Application Tenant (`ClusterRole/ack-<svc>-editor` & `ClusterRole/ack-<svc>-viewer`):** dynamically reconciled per enabled service for opt-in namespace `RoleBinding`s. Grants access only to `<svc>.services.k8s.aws` resources and `FieldExport`s — never `IAMRoleSelector` and never auto-aggregated into built-in `edit`/`admin`.
+
 ## Development
 
 ```sh

@@ -17,9 +17,14 @@ limitations under the License.
 package render
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/yaml"
 
 	ackv1alpha1 "github.com/cuppett/ack-service-operator/api/v1alpha1"
 	"github.com/cuppett/ack-service-operator/internal/lockfile"
@@ -99,5 +104,78 @@ func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
 	}
 	if !foundIMDS {
 		t.Errorf("AWS_EC2_METADATA_DISABLED=true missing from child container env")
+	}
+}
+
+func TestTenantRolesAcrossAll73Services(t *testing.T) {
+	lf, err := lockfile.Load()
+	if err != nil {
+		t.Fatalf("load lockfile: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join("..", "..", "config", "rbac", "role.yaml"))
+	if err != nil {
+		t.Fatalf("read config/rbac/role.yaml: %v", err)
+	}
+	var mgrRole rbacv1.ClusterRole
+	if err := yaml.Unmarshal(raw, &mgrRole); err != nil {
+		t.Fatalf("parse manager role: %v", err)
+	}
+
+	type perm struct{ group, resource, verb string }
+	granted := make(map[perm]bool)
+	for _, r := range mgrRole.Rules {
+		for _, g := range r.APIGroups {
+			for _, res := range r.Resources {
+				for _, v := range r.Verbs {
+					granted[perm{g, res, v}] = true
+				}
+			}
+		}
+	}
+
+	for _, svc := range lf.SupportedServices() {
+		entry, _ := lf.Lookup(svc)
+		cr := &ackv1alpha1.ACKServiceController{
+			ObjectMeta: metav1.ObjectMeta{Name: svc},
+			Spec: ackv1alpha1.ACKServiceControllerSpec{
+				Service: svc,
+				Mode:    ackv1alpha1.ActivationModeStaged,
+				Region:  "us-east-2",
+				IAM:     ackv1alpha1.IAMConfig{RoleARN: "arn:aws:iam::111122223333:role/ack-" + svc},
+			},
+		}
+		b := ForController(cr, entry, "ack-system", 0)
+		for _, role := range []*rbacv1.ClusterRole{b.TenantEditorClusterRole, b.TenantViewerClusterRole} {
+			for k := range role.Labels {
+				if strings.HasPrefix(k, "rbac.authorization.k8s.io/aggregate-to-") {
+					t.Errorf("%s must not carry auto-aggregation label %q", role.Name, k)
+				}
+			}
+			hasFieldExport := false
+			for _, r := range role.Rules {
+				for _, g := range r.APIGroups {
+					for _, res := range r.Resources {
+						if res == "iamroleselectors" || res == "iamroleselectors/status" {
+							t.Errorf("%s must never grant %s", role.Name, res)
+						}
+						if g == "services.k8s.aws" && res == "fieldexports" {
+							hasFieldExport = true
+						}
+						for _, v := range r.Verbs {
+							if v == "*" {
+								t.Errorf("%s contains wildcard verb", role.Name)
+							}
+							if !granted[perm{g, res, v}] {
+								t.Errorf("%s requires (%q, %q, %q) not held by manager-role (would fail without escalate)",
+									role.Name, g, res, v)
+							}
+						}
+					}
+				}
+			}
+			if !hasFieldExport {
+				t.Errorf("%s missing services.k8s.aws/fieldexports rule", role.Name)
+			}
+		}
 	}
 }

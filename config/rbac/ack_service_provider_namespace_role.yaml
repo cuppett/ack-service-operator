@@ -1,0 +1,34 @@
+# Read-only diagnostics role for the Service Provider persona inside the central
+# operator namespace (e.g. ack-system). Bind via RoleBinding in the operator
+# namespace so platform engineers can inspect child controller Deployments, Pods,
+# logs, ConfigMaps, and ServiceAccounts without requiring cluster-admin.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  labels:
+    app.kubernetes.io/name: ack-service-operator
+    app.kubernetes.io/managed-by: kustomize
+    ack.cuppett.dev/persona: service-provider
+  name: ack-service-provider-diagnostics
+  namespace: system
+rules:
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  - events
+  - pods
+  - pods/log
+  - serviceaccounts
+  verbs:
+  - get
+  - list
+  - watch

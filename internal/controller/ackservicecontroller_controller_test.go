@@ -24,6 +24,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
@@ -118,6 +119,10 @@ var _ = Describe("ACKServiceController Controller", func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "buckets.s3.services.k8s.aws"}, &bucketCRD)).To(Succeed())
 		Expect(bucketCRD.OwnerReferences).To(BeEmpty())
 
+		var tenantEditor, tenantViewer rbacv1.ClusterRole
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: render.TenantEditorRoleName("s3")}, &tenantEditor)).To(Succeed())
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: render.TenantViewerRoleName("s3")}, &tenantViewer)).To(Succeed())
+
 		By("refusing Active while a legacy standalone S3 Deployment exists")
 		legacy := &appsv1.Deployment{
 			ObjectMeta: metav1.ObjectMeta{
@@ -171,6 +176,10 @@ var _ = Describe("ACKServiceController Controller", func() {
 		err = k8sClient.Get(ctx, types.NamespacedName{Name: "s3"}, &got)
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 		err = k8sClient.Get(ctx, types.NamespacedName{Namespace: opNamespace, Name: render.ResourceName("s3")}, &dep)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		err = k8sClient.Get(ctx, types.NamespacedName{Name: render.TenantEditorRoleName("s3")}, &tenantEditor)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		err = k8sClient.Get(ctx, types.NamespacedName{Name: render.TenantViewerRoleName("s3")}, &tenantViewer)
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 
 		// CRDs MUST survive deletion of ACKServiceController.

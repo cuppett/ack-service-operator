@@ -1,0 +1,39 @@
+# Read-only auditor role for the platform control plane.
+# Bind cluster-wide (ClusterRoleBinding) to inspect enabled ACK services and CARM mappings.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app.kubernetes.io/name: ack-service-operator
+    app.kubernetes.io/managed-by: kustomize
+    ack.cuppett.dev/persona: service-viewer
+  name: ack-service-viewer
+rules:
+- apiGroups:
+  - ack.cuppett.dev
+  resources:
+  - ackservicecontrollers
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ack.cuppett.dev
+  resources:
+  - ackservicecontrollers/status
+  verbs:
+  - get
+- apiGroups:
+  - services.k8s.aws
+  resources:
+  - iamroleselectors
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - services.k8s.aws
+  resources:
+  - iamroleselectors/status
+  verbs:
+  - get

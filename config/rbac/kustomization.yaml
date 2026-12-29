@@ -18,11 +18,10 @@ resources:
 - metrics_auth_role.yaml
 - metrics_auth_role_binding.yaml
 - metrics_reader_role.yaml
-# For each CRD, "Admin", "Editor" and "Viewer" roles are scaffolded by
-# default, aiding admins in cluster management. Those roles are
-# not used by the ack-service-operator itself. You can comment the following lines
-# if you do not want those helpers be installed with your Project.
-- ackservicecontroller_admin_role.yaml
-- ackservicecontroller_editor_role.yaml
-- ackservicecontroller_viewer_role.yaml
+# Platform persona roles (service provider + read-only auditor).
+# Per-service tenant ClusterRoles (ack-<svc>-editor / ack-<svc>-viewer) are reconciled
+# dynamically when each ACKServiceController is registered, for opt-in namespace RoleBindings.
+- ack_service_provider_clusterrole.yaml
+- ack_service_provider_namespace_role.yaml
+- ack_service_viewer_clusterrole.yaml
 

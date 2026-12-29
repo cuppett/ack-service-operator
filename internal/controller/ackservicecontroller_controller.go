@@ -306,6 +306,17 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		return fmt.Errorf("reconcile ClusterRoleBinding %s: %w", crb.Name, err)
 	}
 
+	for _, tenantRole := range []*rbacv1.ClusterRole{b.TenantEditorClusterRole, b.TenantViewerClusterRole} {
+		tr := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: tenantRole.Name}}
+		if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, tr, func() error {
+			tr.Labels = tenantRole.Labels
+			tr.Rules = tenantRole.Rules
+			return controllerutil.SetControllerReference(cr, tr, r.Scheme)
+		}); err != nil {
+			return fmt.Errorf("reconcile tenant ClusterRole %s: %w", tr.Name, err)
+		}
+	}
+
 	dep := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: b.Deployment.Name, Namespace: b.Deployment.Namespace}}
 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, dep, func() error {
 		dep.Labels = b.Deployment.Labels
@@ -332,6 +343,8 @@ func (r *ACKServiceControllerReconciler) reconcileDelete(ctx context.Context, cr
 		&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: r.OperatorNamespace}},
 		&rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: baseName}},
 		&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: baseName}},
+		&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: render.TenantEditorRoleName(cr.Spec.Service)}},
+		&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: render.TenantViewerRoleName(cr.Spec.Service)}},
 		&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: r.OperatorNamespace}},
 		&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: r.OperatorNamespace}},
 		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: cmName, Namespace: r.OperatorNamespace}},

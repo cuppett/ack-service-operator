@@ -45,18 +45,30 @@ const (
 
 // Bundle holds all Kubernetes objects managed for one ACKServiceController instance.
 type Bundle struct {
-	ServiceAccount     *corev1.ServiceAccount
-	ConfigMap          *corev1.ConfigMap
-	Role               *rbacv1.Role
-	RoleBinding        *rbacv1.RoleBinding
-	ClusterRole        *rbacv1.ClusterRole
-	ClusterRoleBinding *rbacv1.ClusterRoleBinding
-	Deployment         *appsv1.Deployment
+	ServiceAccount          *corev1.ServiceAccount
+	ConfigMap               *corev1.ConfigMap
+	Role                    *rbacv1.Role
+	RoleBinding             *rbacv1.RoleBinding
+	ClusterRole             *rbacv1.ClusterRole
+	ClusterRoleBinding      *rbacv1.ClusterRoleBinding
+	TenantEditorClusterRole *rbacv1.ClusterRole
+	TenantViewerClusterRole *rbacv1.ClusterRole
+	Deployment              *appsv1.Deployment
 }
 
 // ResourceName returns the deterministic base name for managed child resources of a service.
 func ResourceName(service string) string {
 	return fmt.Sprintf("ack-%s-managed", service)
+}
+
+// TenantEditorRoleName returns the opt-in per-service tenant editor ClusterRole name.
+func TenantEditorRoleName(service string) string {
+	return fmt.Sprintf("ack-%s-editor", service)
+}
+
+// TenantViewerRoleName returns the opt-in per-service tenant viewer ClusterRole name.
+func TenantViewerRoleName(service string) string {
+	return fmt.Sprintf("ack-%s-viewer", service)
 }
 
 // ConfigMapName returns the deterministic ConfigMap name for a managed service.
@@ -331,15 +343,137 @@ func ForController(
 		},
 	}
 
+	tenantEditor, tenantViewer := renderTenantRoles(cr, entry, labels)
+
 	return &Bundle{
-		ServiceAccount:     sa,
-		ConfigMap:          cm,
-		Role:               role,
-		RoleBinding:        roleBinding,
-		ClusterRole:        clusterRole,
-		ClusterRoleBinding: clusterRoleBinding,
-		Deployment:         dep,
+		ServiceAccount:          sa,
+		ConfigMap:               cm,
+		Role:                    role,
+		RoleBinding:             roleBinding,
+		ClusterRole:             clusterRole,
+		ClusterRoleBinding:      clusterRoleBinding,
+		TenantEditorClusterRole: tenantEditor,
+		TenantViewerClusterRole: tenantViewer,
+		Deployment:              dep,
 	}
+}
+
+// renderTenantRoles builds opt-in per-service ClusterRoles (ack-<svc>-editor and
+// ack-<svc>-viewer) intended to be bound per tenant namespace via RoleBinding.
+// Tenants receive access ONLY to <svc>.services.k8s.aws resources and FieldExports;
+// IAMRoleSelector is explicitly excluded and reserved for the platform provider persona.
+func renderTenantRoles(
+	cr *ackv1alpha1.ACKServiceController,
+	entry lockfile.ServiceEntry,
+	baseLabels map[string]string,
+) (*rbacv1.ClusterRole, *rbacv1.ClusterRole) {
+	ownGroup := fmt.Sprintf("%s.services.k8s.aws", cr.Spec.Service)
+	mainResSet := make(map[string]struct{})
+	statusResSet := make(map[string]struct{})
+
+	for _, rule := range entry.ClusterRules {
+		hasOwnGroup := false
+		for _, g := range rule.APIGroups {
+			if g == ownGroup {
+				hasOwnGroup = true
+				break
+			}
+		}
+		if !hasOwnGroup {
+			continue
+		}
+		for _, res := range rule.Resources {
+			if strings.HasSuffix(res, "/status") {
+				statusResSet[res] = struct{}{}
+			} else {
+				mainResSet[res] = struct{}{}
+			}
+		}
+	}
+
+	mainRes := sortedKeys(mainResSet)
+	statusRes := sortedKeys(statusResSet)
+
+	editorRules := []rbacv1.PolicyRule{
+		{
+			APIGroups: []string{ownGroup},
+			Resources: mainRes,
+			Verbs:     []string{"create", "delete", "get", "list", "patch", "update", "watch"},
+		},
+	}
+	viewerRules := []rbacv1.PolicyRule{
+		{
+			APIGroups: []string{ownGroup},
+			Resources: mainRes,
+			Verbs:     []string{"get", "list", "watch"},
+		},
+	}
+	if len(statusRes) > 0 {
+		statusRule := rbacv1.PolicyRule{
+			APIGroups: []string{ownGroup},
+			Resources: statusRes,
+			Verbs:     []string{"get"},
+		}
+		editorRules = append(editorRules, statusRule)
+		viewerRules = append(viewerRules, *statusRule.DeepCopy())
+	}
+
+	// FieldExport lets tenants project AWS resource outputs into ConfigMaps/Secrets
+	// in their own namespace. IAMRoleSelector is intentionally excluded.
+	editorRules = append(editorRules,
+		rbacv1.PolicyRule{
+			APIGroups: []string{"services.k8s.aws"},
+			Resources: []string{"fieldexports"},
+			Verbs:     []string{"create", "delete", "get", "list", "patch", "update", "watch"},
+		},
+		rbacv1.PolicyRule{
+			APIGroups: []string{"services.k8s.aws"},
+			Resources: []string{"fieldexports/status"},
+			Verbs:     []string{"get"},
+		},
+	)
+	viewerRules = append(viewerRules,
+		rbacv1.PolicyRule{
+			APIGroups: []string{"services.k8s.aws"},
+			Resources: []string{"fieldexports"},
+			Verbs:     []string{"get", "list", "watch"},
+		},
+		rbacv1.PolicyRule{
+			APIGroups: []string{"services.k8s.aws"},
+			Resources: []string{"fieldexports/status"},
+			Verbs:     []string{"get"},
+		},
+	)
+
+	editorLabels := copyMap(baseLabels)
+	editorLabels["ack.cuppett.dev/persona"] = "tenant-editor"
+	viewerLabels := copyMap(baseLabels)
+	viewerLabels["ack.cuppett.dev/persona"] = "tenant-viewer"
+
+	editor := &rbacv1.ClusterRole{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   TenantEditorRoleName(cr.Spec.Service),
+			Labels: editorLabels,
+		},
+		Rules: editorRules,
+	}
+	viewer := &rbacv1.ClusterRole{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   TenantViewerRoleName(cr.Spec.Service),
+			Labels: viewerLabels,
+		},
+		Rules: viewerRules,
+	}
+	return editor, viewer
+}
+
+func sortedKeys(m map[string]struct{}) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func defaultResources() corev1.ResourceRequirements {

@@ -54,6 +54,13 @@ def main():
     (out / "metadata").mkdir(parents=True)
 
     shutil.copy2(crd_path, out / "manifests" / crd_path.name)
+    for role_file in (
+        "ack_service_provider_clusterrole.yaml",
+        "ack_service_viewer_clusterrole.yaml",
+    ):
+        role_src = ROOT / "config" / "rbac" / role_file
+        if role_src.exists():
+            shutil.copy2(role_src, out / "manifests" / role_file)
 
     pkg = "ack-service-operator"
     csv_name = f"{pkg}.v{version}"

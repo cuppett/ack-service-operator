@@ -1,0 +1,49 @@
+# Platform / Service Provider persona role.
+# Bind cluster-wide (ClusterRoleBinding) to platform engineers who enable, stage,
+# activate, and configure AWS service controllers and CARM IAMRoleSelectors.
+# Intentionally NOT aggregated into built-in Kubernetes/OpenShift admin or edit roles.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app.kubernetes.io/name: ack-service-operator
+    app.kubernetes.io/managed-by: kustomize
+    ack.cuppett.dev/persona: service-provider
+  name: ack-service-provider
+rules:
+- apiGroups:
+  - ack.cuppett.dev
+  resources:
+  - ackservicecontrollers
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ack.cuppett.dev
+  resources:
+  - ackservicecontrollers/status
+  verbs:
+  - get
+- apiGroups:
+  - services.k8s.aws
+  resources:
+  - iamroleselectors
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - services.k8s.aws
+  resources:
+  - iamroleselectors/status
+  verbs:
+  - get
