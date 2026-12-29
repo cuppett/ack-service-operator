@@ -34,6 +34,7 @@ var embeddedFS embed.FS
 // CRD manifests, and RBAC rules supported by this release of the umbrella operator.
 type Lockfile struct {
 	SchemaVersion string                  `json:"schemaVersion"`
+	SourceCommit  string                  `json:"sourceCommit,omitempty"`
 	UpdatedAt     string                  `json:"updatedAt"`
 	Cadence       string                  `json:"cadence"`
 	SharedCRDs    []string                `json:"sharedCRDs"`

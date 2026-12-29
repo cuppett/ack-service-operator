@@ -1,82 +1,8207 @@
-schemaVersion: v1
-updatedAt: "2026-12-29T00:00:00Z"
 cadence: weekly-with-cve-fast-track
-sharedCRDs:
-  - services.k8s.aws_fieldexports.yaml
-  - services.k8s.aws_iamroleselectors.yaml
+schemaVersion: v1
 services:
+  acm:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/acm-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - acm.services.k8s.aws
+      resources:
+      - acmedomainvalidations
+      - acmeendpoints
+      - acmeexternalaccountbindings
+      - certificates
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - acm.services.k8s.aws
+      resources:
+      - acmedomainvalidations/status
+      - acmeendpoints/status
+      - acmeexternalaccountbindings/status
+      - certificates/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - acmpca.services.k8s.aws
+      resources:
+      - certificateauthorities
+      - certificateauthorities/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - route53.services.k8s.aws
+      resources:
+      - hostedzones
+      - hostedzones/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - acmedomainvalidations.acm.services.k8s.aws.yaml
+    - acmeendpoints.acm.services.k8s.aws.yaml
+    - acmeexternalaccountbindings.acm.services.k8s.aws.yaml
+    - certificates.acm.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/acm-controller@sha256:4abea6f079d3bd679e88dd97f083965a330778c5c5f89d8bc913cb1766fdd3f7
+    legacyPackage: ack-acm-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.13.0
+  acmpca:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/acmpca-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - acmpca.services.k8s.aws
+      resources:
+      - certificateauthorities
+      - certificateauthorityactivations
+      - certificates
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - acmpca.services.k8s.aws
+      resources:
+      - certificateauthorities/status
+      - certificateauthorityactivations/status
+      - certificates/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - certificateauthorities.acmpca.services.k8s.aws.yaml
+    - certificateauthorityactivations.acmpca.services.k8s.aws.yaml
+    - certificates.acmpca.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/acmpca-controller@sha256:3656df05408acb4959b7044bbfbf541cee1427d04da14a692fc3d38d9c190fdf
+    legacyPackage: ack-acmpca-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.10.0
+  apigateway:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/apigateway-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - apigateway.services.k8s.aws
+      resources:
+      - apiintegrationresponses
+      - apikeys
+      - apimethodresponses
+      - authorizers
+      - deployments
+      - integrations
+      - methods
+      - resources
+      - restapis
+      - stages
+      - vpclinks
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - apigateway.services.k8s.aws
+      resources:
+      - apiintegrationresponses/status
+      - apikeys/status
+      - apimethodresponses/status
+      - authorizers/status
+      - deployments/status
+      - integrations/status
+      - methods/status
+      - resources/status
+      - restapis/status
+      - stages/status
+      - vpclinks/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - cognitoidentityprovider.services.k8s.aws
+      resources:
+      - userpools
+      - userpools/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - vpcendpoints
+      - vpcendpoints/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - elbv2.services.k8s.aws
+      resources:
+      - loadbalancers
+      - loadbalancers/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - apiintegrationresponses.apigateway.services.k8s.aws.yaml
+    - apikeys.apigateway.services.k8s.aws.yaml
+    - apimethodresponses.apigateway.services.k8s.aws.yaml
+    - authorizers.apigateway.services.k8s.aws.yaml
+    - deployments.apigateway.services.k8s.aws.yaml
+    - integrations.apigateway.services.k8s.aws.yaml
+    - methods.apigateway.services.k8s.aws.yaml
+    - resources.apigateway.services.k8s.aws.yaml
+    - restapis.apigateway.services.k8s.aws.yaml
+    - stages.apigateway.services.k8s.aws.yaml
+    - vpclinks.apigateway.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/apigateway-controller@sha256:5361ea105665bdc739669099202755cc48cdf19b68c9bf408253a0cbe9f2558b
+    legacyPackage: ack-apigateway-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.13.0
+  apigatewayv2:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/apigatewayv2-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - apigatewayv2.services.k8s.aws
+      resources:
+      - apimappings
+      - apis
+      - authorizers
+      - deployments
+      - domainnames
+      - integrations
+      - routes
+      - stages
+      - vpclinks
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - apigatewayv2.services.k8s.aws
+      resources:
+      - apimappings/status
+      - apis/status
+      - authorizers/status
+      - deployments/status
+      - domainnames/status
+      - integrations/status
+      - routes/status
+      - stages/status
+      - vpclinks/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - apimappings.apigatewayv2.services.k8s.aws.yaml
+    - apis.apigatewayv2.services.k8s.aws.yaml
+    - authorizers.apigatewayv2.services.k8s.aws.yaml
+    - deployments.apigatewayv2.services.k8s.aws.yaml
+    - domainnames.apigatewayv2.services.k8s.aws.yaml
+    - integrations.apigatewayv2.services.k8s.aws.yaml
+    - routes.apigatewayv2.services.k8s.aws.yaml
+    - stages.apigatewayv2.services.k8s.aws.yaml
+    - vpclinks.apigatewayv2.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/apigatewayv2-controller@sha256:9a383728c96a701485dd7a6b2c42d77fe477154f5cbb20b3dfc909de014484bc
+    legacyPackage: ack-apigatewayv2-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.10.0
+  applicationautoscaling:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/applicationautoscaling-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - applicationautoscaling.services.k8s.aws
+      resources:
+      - scalabletargets
+      - scalingpolicies
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - applicationautoscaling.services.k8s.aws
+      resources:
+      - scalabletargets/status
+      - scalingpolicies/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - scalabletargets.applicationautoscaling.services.k8s.aws.yaml
+    - scalingpolicies.applicationautoscaling.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/applicationautoscaling-controller@sha256:78f62acf2f6de84ea38f78186ccf7cd8d853d5517dc15eee03f474e6fb714f99
+    legacyPackage: ack-applicationautoscaling-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  athena:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/athena-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - athena.services.k8s.aws
+      resources:
+      - datacatalogs
+      - preparedstatements
+      - workgroups
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - athena.services.k8s.aws
+      resources:
+      - datacatalogs/status
+      - preparedstatements/status
+      - workgroups/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - datacatalogs.athena.services.k8s.aws.yaml
+    - preparedstatements.athena.services.k8s.aws.yaml
+    - workgroups.athena.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/athena-controller@sha256:3c1d8a8bc777d73b5aea20b9b4478fbebb79dc28ec39e170104c884abfef3cee
+    legacyPackage: ack-athena-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.12.0
+  autoscaling:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/autoscaling-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - autoscaling.services.k8s.aws
+      resources:
+      - autoscalinggroups
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - autoscaling.services.k8s.aws
+      resources:
+      - autoscalinggroups/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - capacityreservations
+      - capacityreservations/status
+      - instances
+      - instances/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - elbv2.services.k8s.aws
+      resources:
+      - targetgroups
+      - targetgroups/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      - servicelinkedroles
+      - servicelinkedroles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - autoscalinggroups.autoscaling.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/autoscaling-controller@sha256:5e4cb7ba60f7d2417f90f72b0ef0e1c39fee054b6ff83e7a40b9e7aef9de275d
+    legacyPackage: ack-autoscaling-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.8.0
+  backup:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/backup-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - backup.services.k8s.aws
+      resources:
+      - backupplans
+      - backupselections
+      - backupvaults
+      - logicallyairgappedbackupvaults
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - backup.services.k8s.aws
+      resources:
+      - backupplans/status
+      - backupselections/status
+      - backupvaults/status
+      - logicallyairgappedbackupvaults/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - backupplans.backup.services.k8s.aws.yaml
+    - backupselections.backup.services.k8s.aws.yaml
+    - backupvaults.backup.services.k8s.aws.yaml
+    - logicallyairgappedbackupvaults.backup.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/backup-controller@sha256:b3a5b076154b96af12cfea585783e37e285734a941f14c5d387b00613fc962a3
+    legacyPackage: ack-backup-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.7.0
+  bedrock:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/bedrock-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - bedrock.services.k8s.aws
+      resources:
+      - inferenceprofiles
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - bedrock.services.k8s.aws
+      resources:
+      - inferenceprofiles/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - inferenceprofiles.bedrock.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/bedrock-controller@sha256:e9146ac77cc5e3b9fc7d4c1ec0ff4cd915d36ca2440ead9723c9ea5c07a54ffe
+    legacyPackage: ack-bedrock-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.8.0
+  bedrockagent:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/bedrockagent-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - bedrockagent.services.k8s.aws
+      resources:
+      - agents
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - bedrockagent.services.k8s.aws
+      resources:
+      - agents/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - agents.bedrockagent.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/bedrockagent-controller@sha256:c73bde7ae82cb0377fbcdfe8b3082a8908d83526ece83cc39f810d9f80e3c3a0
+    legacyPackage: ack-bedrockagent-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.8.0
+  bedrockagentcorecontrol:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/bedrockagentcorecontrol-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - apigateway.services.k8s.aws
+      resources:
+      - restapis
+      - restapis/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - bedrockagentcorecontrol.services.k8s.aws
+      resources:
+      - agentruntimeendpoints
+      - agentruntimes
+      - apikeycredentialproviders
+      - browserprofiles
+      - browsers
+      - codeinterpreters
+      - gatewayratelimits
+      - gateways
+      - gatewaytargets
+      - harnessendpoints
+      - harnesses
+      - memories
+      - policies
+      - policyengines
+      - workloadidentities
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - bedrockagentcorecontrol.services.k8s.aws
+      resources:
+      - agentruntimeendpoints/status
+      - agentruntimes/status
+      - apikeycredentialproviders/status
+      - browserprofiles/status
+      - browsers/status
+      - codeinterpreters/status
+      - gatewayratelimits/status
+      - gateways/status
+      - gatewaytargets/status
+      - harnessendpoints/status
+      - harnesses/status
+      - memories/status
+      - policies/status
+      - policyengines/status
+      - workloadidentities/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      - vpcs
+      - vpcs/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - efs.services.k8s.aws
+      resources:
+      - accesspoints
+      - accesspoints/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - secretsmanager.services.k8s.aws
+      resources:
+      - secrets
+      - secrets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - sns.services.k8s.aws
+      resources:
+      - topics
+      - topics/status
+      verbs:
+      - get
+      - list
+    crds:
+    - agentruntimeendpoints.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - agentruntimes.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - apikeycredentialproviders.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - browserprofiles.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - browsers.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - codeinterpreters.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - gatewayratelimits.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - gateways.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - gatewaytargets.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - harnessendpoints.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - harnesses.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - memories.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - policies.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - policyengines.bedrockagentcorecontrol.services.k8s.aws.yaml
+    - workloadidentities.bedrockagentcorecontrol.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/bedrockagentcorecontrol-controller@sha256:7e9297a74081017f0bba7d2d79158da5803e73d94643c2c19d13ff0c7e314097
+    legacyPackage: ack-bedrockagentcorecontrol-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.22.0
+  cloudfront:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/cloudfront-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - acm.services.k8s.aws
+      resources:
+      - certificates
+      - certificates/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - cloudfront.services.k8s.aws
+      resources:
+      - cachepolicies
+      - connectiongroups
+      - distributions
+      - distributiontenants
+      - functions
+      - originaccesscontrols
+      - originrequestpolicies
+      - responseheaderspolicies
+      - vpcorigins
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - cloudfront.services.k8s.aws
+      resources:
+      - cachepolicies/status
+      - connectiongroups/status
+      - distributions/status
+      - distributiontenants/status
+      - functions/status
+      - originaccesscontrols/status
+      - originrequestpolicies/status
+      - responseheaderspolicies/status
+      - vpcorigins/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - cachepolicies.cloudfront.services.k8s.aws.yaml
+    - connectiongroups.cloudfront.services.k8s.aws.yaml
+    - distributions.cloudfront.services.k8s.aws.yaml
+    - distributiontenants.cloudfront.services.k8s.aws.yaml
+    - functions.cloudfront.services.k8s.aws.yaml
+    - originaccesscontrols.cloudfront.services.k8s.aws.yaml
+    - originrequestpolicies.cloudfront.services.k8s.aws.yaml
+    - responseheaderspolicies.cloudfront.services.k8s.aws.yaml
+    - vpcorigins.cloudfront.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/cloudfront-controller@sha256:151091c6e02a0d0dea9f8c476b7f6741f4b72d6f8a1e30e0de7a71414e6e82ee
+    legacyPackage: ack-cloudfront-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.12.0
+  cloudtrail:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/cloudtrail-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - cloudtrail.services.k8s.aws
+      resources:
+      - eventdatastores
+      - trails
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - cloudtrail.services.k8s.aws
+      resources:
+      - eventdatastores/status
+      - trails/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3.services.k8s.aws
+      resources:
+      - buckets
+      - buckets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - eventdatastores.cloudtrail.services.k8s.aws.yaml
+    - trails.cloudtrail.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/cloudtrail-controller@sha256:2cde7fde3b7ac200266ec39638141cff0b5bbb5e12510fbe617fa5b10078be19
+    legacyPackage: ack-cloudtrail-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  cloudwatch:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/cloudwatch-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - cloudwatch.services.k8s.aws
+      resources:
+      - dashboards
+      - metricalarms
+      - metricstreams
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - cloudwatch.services.k8s.aws
+      resources:
+      - dashboards/status
+      - metricalarms/status
+      - metricstreams/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - firehose.services.k8s.aws
+      resources:
+      - deliverystreams
+      - deliverystreams/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - dashboards.cloudwatch.services.k8s.aws.yaml
+    - metricalarms.cloudwatch.services.k8s.aws.yaml
+    - metricstreams.cloudwatch.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/cloudwatch-controller@sha256:af5ef5fee2a87bf9fe11e2ff97f815697527c4eda3d664c9e74be3402fb3d94a
+    legacyPackage: ack-cloudwatch-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.13.1
+  cloudwatchlogs:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/cloudwatchlogs-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - cloudwatchlogs.services.k8s.aws
+      resources:
+      - deliveries
+      - deliverydestinationpolicies
+      - deliverydestinations
+      - deliverysources
+      - loggroups
+      - resourcepolicies
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - cloudwatchlogs.services.k8s.aws
+      resources:
+      - deliveries/status
+      - deliverydestinationpolicies/status
+      - deliverydestinations/status
+      - deliverysources/status
+      - loggroups/status
+      - resourcepolicies/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - deliveries.cloudwatchlogs.services.k8s.aws.yaml
+    - deliverydestinationpolicies.cloudwatchlogs.services.k8s.aws.yaml
+    - deliverydestinations.cloudwatchlogs.services.k8s.aws.yaml
+    - deliverysources.cloudwatchlogs.services.k8s.aws.yaml
+    - loggroups.cloudwatchlogs.services.k8s.aws.yaml
+    - resourcepolicies.cloudwatchlogs.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/cloudwatchlogs-controller@sha256:85266847e988c48dc047be8dce799d052816f824895d9fb35c00cb86950d1edd
+    legacyPackage: ack-cloudwatchlogs-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  codeartifact:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/codeartifact-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - codeartifact.services.k8s.aws
+      resources:
+      - domains
+      - packagegroups
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - codeartifact.services.k8s.aws
+      resources:
+      - domains/status
+      - packagegroups/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - domains.codeartifact.services.k8s.aws.yaml
+    - packagegroups.codeartifact.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/codeartifact-controller@sha256:8200d6a4788ebdbf36ba2dc841b68c437f9d6e2cd49e5a8ffc033d244506016e
+    legacyPackage: ack-codeartifact-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  cognitoidentityprovider:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/cognitoidentityprovider-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - cognitoidentityprovider.services.k8s.aws
+      resources:
+      - resourceservers
+      - userpoolclients
+      - userpools
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - cognitoidentityprovider.services.k8s.aws
+      resources:
+      - resourceservers/status
+      - userpoolclients/status
+      - userpools/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - resourceservers.cognitoidentityprovider.services.k8s.aws.yaml
+    - userpoolclients.cognitoidentityprovider.services.k8s.aws.yaml
+    - userpools.cognitoidentityprovider.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/cognitoidentityprovider-controller@sha256:b6797e84d6b9ba7112daad7c40459441d1c6bc04fd89065d354b5d1e2aff4f88
+    legacyPackage: ack-cognitoidentityprovider-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  dms:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/dms-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - dms.services.k8s.aws
+      resources:
+      - certificates
+      - endpoints
+      - eventsubscriptions
+      - replicationinstances
+      - replicationsubnetgroups
+      - replicationtasks
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - dms.services.k8s.aws
+      resources:
+      - certificates/status
+      - endpoints/status
+      - eventsubscriptions/status
+      - replicationinstances/status
+      - replicationsubnetgroups/status
+      - replicationtasks/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kinesis.services.k8s.aws
+      resources:
+      - streams
+      - streams/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3.services.k8s.aws
+      resources:
+      - buckets
+      - buckets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - secretsmanager.services.k8s.aws
+      resources:
+      - secrets
+      - secrets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - sns.services.k8s.aws
+      resources:
+      - topics
+      - topics/status
+      verbs:
+      - get
+      - list
+    crds:
+    - certificates.dms.services.k8s.aws.yaml
+    - endpoints.dms.services.k8s.aws.yaml
+    - eventsubscriptions.dms.services.k8s.aws.yaml
+    - replicationinstances.dms.services.k8s.aws.yaml
+    - replicationsubnetgroups.dms.services.k8s.aws.yaml
+    - replicationtasks.dms.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/dms-controller@sha256:03cdfa5f69cc101ce25c87e0ce8345580ea846b4f1c9c2df3059267940dcd291
+    legacyPackage: ack-dms-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 0.6.0
+  documentdb:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/documentdb-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - documentdb.services.k8s.aws
+      resources:
+      - dbclusters
+      - dbinstances
+      - dbsubnetgroups
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - documentdb.services.k8s.aws
+      resources:
+      - dbclusters/status
+      - dbinstances/status
+      - dbsubnetgroups/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - dbclusters.documentdb.services.k8s.aws.yaml
+    - dbinstances.documentdb.services.k8s.aws.yaml
+    - dbsubnetgroups.documentdb.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/documentdb-controller@sha256:2be81f4473d03bf3c8d91fe36ff7fb8ddbc51600546122680d895b4ecb158037
+    legacyPackage: ack-documentdb-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  dsql:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/dsql-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - dsql.services.k8s.aws
+      resources:
+      - clusters
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - dsql.services.k8s.aws
+      resources:
+      - clusters/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - clusters.dsql.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/dsql-controller@sha256:ca7bcc2a690d15d18e9205d6913154a1d6023ae4081351725908955454e275be
+    legacyPackage: ack-dsql-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.6.0
+  dynamodb:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/dynamodb-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - dynamodb.services.k8s.aws
+      resources:
+      - backups
+      - globaltables
+      - tables
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - dynamodb.services.k8s.aws
+      resources:
+      - backups/status
+      - globaltables/status
+      - tables/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - backups.dynamodb.services.k8s.aws.yaml
+    - globaltables.dynamodb.services.k8s.aws.yaml
+    - tables.dynamodb.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/dynamodb-controller@sha256:4c852ac58e7249904f656531d7b3caf0748cceac7d2f97c7e24bee514fdc22c3
+    legacyPackage: ack-dynamodb-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.17.1
+  ec2:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/ec2-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - cloudwatchlogs.services.k8s.aws
+      resources:
+      - loggroups
+      - loggroups/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - capacityreservations
+      - dhcpoptions
+      - egressonlyinternetgateways
+      - elasticipaddresses
+      - flowlogs
+      - instances
+      - internetgateways
+      - launchtemplates
+      - managedprefixlists
+      - natgateways
+      - networkacls
+      - routetables
+      - securitygroups
+      - subnets
+      - transitgateways
+      - transitgatewayvpcattachments
+      - vpcendpoints
+      - vpcendpointserviceconfigurations
+      - vpcpeeringconnections
+      - vpcs
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - capacityreservations/status
+      - dhcpoptions/status
+      - egressonlyinternetgateways/status
+      - elasticipaddresses/status
+      - flowlogs/status
+      - instances/status
+      - internetgateways/status
+      - launchtemplates/status
+      - managedprefixlists/status
+      - natgateways/status
+      - networkacls/status
+      - routetables/status
+      - securitygroups/status
+      - subnets/status
+      - transitgateways/status
+      - transitgatewayvpcattachments/status
+      - vpcendpoints/status
+      - vpcendpointserviceconfigurations/status
+      - vpcpeeringconnections/status
+      - vpcs/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - elbv2.services.k8s.aws
+      resources:
+      - loadbalancers
+      - loadbalancers/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - capacityreservations.ec2.services.k8s.aws.yaml
+    - dhcpoptions.ec2.services.k8s.aws.yaml
+    - egressonlyinternetgateways.ec2.services.k8s.aws.yaml
+    - elasticipaddresses.ec2.services.k8s.aws.yaml
+    - flowlogs.ec2.services.k8s.aws.yaml
+    - instances.ec2.services.k8s.aws.yaml
+    - internetgateways.ec2.services.k8s.aws.yaml
+    - launchtemplates.ec2.services.k8s.aws.yaml
+    - managedprefixlists.ec2.services.k8s.aws.yaml
+    - natgateways.ec2.services.k8s.aws.yaml
+    - networkacls.ec2.services.k8s.aws.yaml
+    - routetables.ec2.services.k8s.aws.yaml
+    - securitygroups.ec2.services.k8s.aws.yaml
+    - subnets.ec2.services.k8s.aws.yaml
+    - transitgateways.ec2.services.k8s.aws.yaml
+    - transitgatewayvpcattachments.ec2.services.k8s.aws.yaml
+    - vpcendpoints.ec2.services.k8s.aws.yaml
+    - vpcendpointserviceconfigurations.ec2.services.k8s.aws.yaml
+    - vpcpeeringconnections.ec2.services.k8s.aws.yaml
+    - vpcs.ec2.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/ec2-controller@sha256:bba22c53cf46f4b94721a2be8c02f7b1252ed199295f5c9f3e92e56242d19c3f
+    legacyPackage: ack-ec2-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.28.0
+  ecr:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/ecr-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ecr.services.k8s.aws
+      resources:
+      - pullthroughcacherules
+      - repositories
+      - repositorycreationtemplates
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - ecr.services.k8s.aws
+      resources:
+      - pullthroughcacherules/status
+      - repositories/status
+      - repositorycreationtemplates/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - secretsmanager.services.k8s.aws
+      resources:
+      - secrets
+      - secrets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - pullthroughcacherules.ecr.services.k8s.aws.yaml
+    - repositories.ecr.services.k8s.aws.yaml
+    - repositorycreationtemplates.ecr.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/ecr-controller@sha256:0feac210cee7873d6dc8e55f32749299ee27192a60ce55643a86d67122bace33
+    legacyPackage: ack-ecr-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.13.0
+  ecrpublic:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/ecrpublic-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ecrpublic.services.k8s.aws
+      resources:
+      - repositories
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - ecrpublic.services.k8s.aws
+      resources:
+      - repositories/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - repositories.ecrpublic.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/ecrpublic-controller@sha256:bc2d886ee16e3d3446b2efd688d1eb39b0458a1eb238d0fdbbd44ee983277f93
+    legacyPackage: ack-ecrpublic-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.9.0
+  ecs:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/ecs-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - autoscaling.services.k8s.aws
+      resources:
+      - autoscalinggroups
+      - autoscalinggroups/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - ecs.services.k8s.aws
+      resources:
+      - capacityproviders
+      - clusters
+      - services
+      - taskdefinitions
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - ecs.services.k8s.aws
+      resources:
+      - capacityproviders/status
+      - clusters/status
+      - services/status
+      - taskdefinitions/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - elbv2.services.k8s.aws
+      resources:
+      - loadbalancers
+      - loadbalancers/status
+      - targetgroups
+      - targetgroups/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - instanceprofiles
+      - instanceprofiles/status
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - capacityproviders.ecs.services.k8s.aws.yaml
+    - clusters.ecs.services.k8s.aws.yaml
+    - services.ecs.services.k8s.aws.yaml
+    - taskdefinitions.ecs.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/ecs-controller@sha256:506cf8b9977667a0597de9867e074540f7298163c43adcd98328b20ab2c8b5b1
+    legacyPackage: ack-ecs-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  efs:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/efs-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - efs.services.k8s.aws
+      resources:
+      - accesspoints
+      - filesystems
+      - mounttargets
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - efs.services.k8s.aws
+      resources:
+      - accesspoints/status
+      - filesystems/status
+      - mounttargets/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - accesspoints.efs.services.k8s.aws.yaml
+    - filesystems.efs.services.k8s.aws.yaml
+    - mounttargets.efs.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/efs-controller@sha256:cc22bedfbeebf8c4ab88c7e608bd0492b7061939d8b0ed58e5f0b9625e46983b
+    legacyPackage: ack-efs-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.10.0
+  eks:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/eks-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - eks.services.k8s.aws
+      resources:
+      - accessentries
+      - addons
+      - capabilities
+      - clusters
+      - fargateprofiles
+      - identityproviderconfigs
+      - nodegroups
+      - podidentityassociations
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - eks.services.k8s.aws
+      resources:
+      - accessentries/status
+      - addons/status
+      - capabilities/status
+      - clusters/status
+      - fargateprofiles/status
+      - identityproviderconfigs/status
+      - nodegroups/status
+      - podidentityassociations/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      - workloadidentityproviders
+      - workloadidentityproviders/status
+      - workloadidentitytemplates
+      - workloadidentitytemplates/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - accessentries.eks.services.k8s.aws.yaml
+    - addons.eks.services.k8s.aws.yaml
+    - capabilities.eks.services.k8s.aws.yaml
+    - clusters.eks.services.k8s.aws.yaml
+    - fargateprofiles.eks.services.k8s.aws.yaml
+    - identityproviderconfigs.eks.services.k8s.aws.yaml
+    - nodegroups.eks.services.k8s.aws.yaml
+    - podidentityassociations.eks.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/eks-controller@sha256:5ae4b9e1e9b11a5271c17405aef922af747eac4e2fa5721eb7a494100085c672
+    legacyPackage: ack-eks-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.29.2
+  elasticache:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/elasticache-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - elasticache.services.k8s.aws
+      resources:
+      - cacheclusters
+      - cacheparametergroups
+      - cachesubnetgroups
+      - replicationgroups
+      - serverlesscaches
+      - serverlesscachesnapshots
+      - snapshots
+      - usergroups
+      - users
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - elasticache.services.k8s.aws
+      resources:
+      - cacheclusters/status
+      - cacheparametergroups/status
+      - cachesubnetgroups/status
+      - replicationgroups/status
+      - serverlesscaches/status
+      - serverlesscachesnapshots/status
+      - snapshots/status
+      - usergroups/status
+      - users/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - sns.services.k8s.aws
+      resources:
+      - topics
+      - topics/status
+      verbs:
+      - get
+      - list
+    crds:
+    - cacheclusters.elasticache.services.k8s.aws.yaml
+    - cacheparametergroups.elasticache.services.k8s.aws.yaml
+    - cachesubnetgroups.elasticache.services.k8s.aws.yaml
+    - replicationgroups.elasticache.services.k8s.aws.yaml
+    - serverlesscaches.elasticache.services.k8s.aws.yaml
+    - serverlesscachesnapshots.elasticache.services.k8s.aws.yaml
+    - snapshots.elasticache.services.k8s.aws.yaml
+    - usergroups.elasticache.services.k8s.aws.yaml
+    - users.elasticache.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/elasticache-controller@sha256:b556256cb9e1641f6cb17ffe41222a7a75ee14661f4bc9503fc4012ff0e2e9e9
+    legacyPackage: ack-elasticache-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.14.0
+  elbv2:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/elbv2-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      - vpcs
+      - vpcs/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - elbv2.services.k8s.aws
+      resources:
+      - listeners
+      - loadbalancers
+      - rules
+      - targetgroups
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - elbv2.services.k8s.aws
+      resources:
+      - listeners/status
+      - loadbalancers/status
+      - targetgroups/status
+      verbs:
+      - get
+      - list
+      - patch
+      - update
+    - apiGroups:
+      - elbv2.services.k8s.aws
+      resources:
+      - rules/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - listeners.elbv2.services.k8s.aws.yaml
+    - loadbalancers.elbv2.services.k8s.aws.yaml
+    - rules.elbv2.services.k8s.aws.yaml
+    - targetgroups.elbv2.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/elbv2-controller@sha256:c55e6cee69b984c61496f30874a5212e412c8ac7e5dd769c097663b9caf63d00
+    legacyPackage: ack-elbv2-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.13.0
+  emr:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/emr-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - emr.services.k8s.aws
+      resources:
+      - securityconfigurations
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - emr.services.k8s.aws
+      resources:
+      - securityconfigurations/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - securityconfigurations.emr.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/emr-controller@sha256:31e1de838b06c1e3e0cd318a4bb927e56109ce88bfdb9a80d966b0cdcb17bce6
+    legacyPackage: ack-emr-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 0.6.0
+  emrcontainers:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/emrcontainers-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - emrcontainers.services.k8s.aws
+      resources:
+      - jobruns
+      - virtualclusters
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - emrcontainers.services.k8s.aws
+      resources:
+      - jobruns/status
+      - virtualclusters/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - jobruns.emrcontainers.services.k8s.aws.yaml
+    - virtualclusters.emrcontainers.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/emrcontainers-controller@sha256:d4a93afcefaf9f5146220d915660dabdb433ebe621a77cf2b9036caba7880799
+    legacyPackage: ack-emrcontainers-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  emrserverless:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/emrserverless-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - emrserverless.services.k8s.aws
+      resources:
+      - applications
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - emrserverless.services.k8s.aws
+      resources:
+      - applications/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - applications.emrserverless.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/emrserverless-controller@sha256:bf51ba8d12ed4f9fd10484ac04398574fc89c724b60cffd3fb00cf7bfd8f12ed
+    legacyPackage: ack-emrserverless-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.6.0
+  eventbridge:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/eventbridge-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - eventbridge.services.k8s.aws
+      resources:
+      - archives
+      - endpoints
+      - eventbuses
+      - rules
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - eventbridge.services.k8s.aws
+      resources:
+      - archives/status
+      - endpoints/status
+      - eventbuses/status
+      - rules/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - archives.eventbridge.services.k8s.aws.yaml
+    - endpoints.eventbridge.services.k8s.aws.yaml
+    - eventbuses.eventbridge.services.k8s.aws.yaml
+    - rules.eventbridge.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/eventbridge-controller@sha256:18c80539fe7fcc9cff7d0a08b6ebb5ddf146111ea6e35dbd903d31e547285ef5
+    legacyPackage: ack-eventbridge-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  firehose:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/firehose-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - firehose.services.k8s.aws
+      resources:
+      - deliverystreams
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - firehose.services.k8s.aws
+      resources:
+      - deliverystreams/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3.services.k8s.aws
+      resources:
+      - buckets
+      - buckets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - secretsmanager.services.k8s.aws
+      resources:
+      - secrets
+      - secrets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - deliverystreams.firehose.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/firehose-controller@sha256:d7386dcb09f2914b9f37f43aa727683eacb1786ed405cb2fda1dc5bd74dcbfbf
+    legacyPackage: ack-firehose-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 0.11.0
+  fsx:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/fsx-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - routetables
+      - routetables/status
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - fsx.services.k8s.aws
+      resources:
+      - backups
+      - datarepositoryassociations
+      - filesystems
+      - snapshots
+      - storagevirtualmachines
+      - volumes
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - fsx.services.k8s.aws
+      resources:
+      - backups/status
+      - datarepositoryassociations/status
+      - filesystems/status
+      - snapshots/status
+      - storagevirtualmachines/status
+      - volumes/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - secretsmanager.services.k8s.aws
+      resources:
+      - secrets
+      - secrets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - backups.fsx.services.k8s.aws.yaml
+    - datarepositoryassociations.fsx.services.k8s.aws.yaml
+    - filesystems.fsx.services.k8s.aws.yaml
+    - snapshots.fsx.services.k8s.aws.yaml
+    - storagevirtualmachines.fsx.services.k8s.aws.yaml
+    - volumes.fsx.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/fsx-controller@sha256:9ff0fc53b1983cc6d669ce7fb712160cfa830d3144e51eafde644c30287c462c
+    legacyPackage: ack-fsx-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 0.6.0
+  glue:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/glue-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - glue.services.k8s.aws
+      resources:
+      - databases
+      - jobs
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - glue.services.k8s.aws
+      resources:
+      - databases/status
+      - jobs/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - databases.glue.services.k8s.aws.yaml
+    - jobs.glue.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/glue-controller@sha256:83694464477a269c61a82471a62c542ad47cbbb8fafdea57f1ee59db7b786528
+    legacyPackage: ack-glue-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.7.0
+  iam:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/iam-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - acmpca.services.k8s.aws
+      resources:
+      - certificateauthorities
+      - certificateauthorities/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - groups
+      - instanceprofiles
+      - openidconnectproviders
+      - policies
+      - roles
+      - servicelinkedroles
+      - users
+      - workloadidentityproviders
+      - workloadidentitytemplates
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - groups/status
+      - instanceprofiles/status
+      - openidconnectproviders/status
+      - policies/status
+      - roles/status
+      - servicelinkedroles/status
+      - users/status
+      - workloadidentityproviders/status
+      - workloadidentitytemplates/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - groups.iam.services.k8s.aws.yaml
+    - instanceprofiles.iam.services.k8s.aws.yaml
+    - openidconnectproviders.iam.services.k8s.aws.yaml
+    - policies.iam.services.k8s.aws.yaml
+    - roles.iam.services.k8s.aws.yaml
+    - servicelinkedroles.iam.services.k8s.aws.yaml
+    - users.iam.services.k8s.aws.yaml
+    - workloadidentityproviders.iam.services.k8s.aws.yaml
+    - workloadidentitytemplates.iam.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/iam-controller@sha256:8825b85197b30dfcdee6364675e84d867ba730df01f8bb5bfac230520dcaa3fd
+    legacyPackage: ack-iam-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.14.0
+  kafka:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/kafka-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      - vpcs
+      - vpcs/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kafka.services.k8s.aws
+      resources:
+      - clusters
+      - configurations
+      - serverlessclusters
+      - vpcconnections
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - kafka.services.k8s.aws
+      resources:
+      - clusters/status
+      - configurations/status
+      - serverlessclusters/status
+      - vpcconnections/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - secretsmanager.services.k8s.aws
+      resources:
+      - secrets
+      - secrets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - clusters.kafka.services.k8s.aws.yaml
+    - configurations.kafka.services.k8s.aws.yaml
+    - serverlessclusters.kafka.services.k8s.aws.yaml
+    - vpcconnections.kafka.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/kafka-controller@sha256:48f559237730524333bf64a281484ab578ffd584b24e484006de220ea663eb06
+    legacyPackage: ack-kafka-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.16.0
+  keyspaces:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/keyspaces-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - keyspaces.services.k8s.aws
+      resources:
+      - keyspaces
+      - tables
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - keyspaces.services.k8s.aws
+      resources:
+      - keyspaces/status
+      - tables/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - keyspaces.keyspaces.services.k8s.aws.yaml
+    - tables.keyspaces.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/keyspaces-controller@sha256:e26481e75af106fe42f1451968f6b69e4d1ddb94c4e18f561cd2ab61a9d112b7
+    legacyPackage: ack-keyspaces-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.10.0
+  kinesis:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/kinesis-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - kinesis.services.k8s.aws
+      resources:
+      - streams
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - kinesis.services.k8s.aws
+      resources:
+      - streams/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - streams.kinesis.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/kinesis-controller@sha256:09336c352208029aacd03dfc8b68469098addc3f9081f07f27367778dae07dc1
+    legacyPackage: ack-kinesis-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.9.0
+  kms:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/kms-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - aliases
+      - grants
+      - keys
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - aliases/status
+      - grants/status
+      - keys/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - aliases.kms.services.k8s.aws.yaml
+    - grants.kms.services.k8s.aws.yaml
+    - keys.kms.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/kms-controller@sha256:fb47b3e5f45f924ba86b5558d4f990c2f79a6f336b74c54295544a918972f7a3
+    legacyPackage: ack-kms-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.9.0
+  lambda:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/lambda-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kafka.services.k8s.aws
+      resources:
+      - clusters
+      - clusters/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - lambda.services.k8s.aws
+      resources:
+      - aliases
+      - codesigningconfigs
+      - eventsourcemappings
+      - functions
+      - functionurlconfigs
+      - layerversions
+      - versions
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - lambda.services.k8s.aws
+      resources:
+      - aliases/status
+      - codesigningconfigs/status
+      - eventsourcemappings/status
+      - functions/status
+      - functionurlconfigs/status
+      - layerversions/status
+      - versions/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - mq.services.k8s.aws
+      resources:
+      - brokers
+      - brokers/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3.services.k8s.aws
+      resources:
+      - buckets
+      - buckets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - secretsmanager.services.k8s.aws
+      resources:
+      - secrets
+      - secrets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - aliases.lambda.services.k8s.aws.yaml
+    - codesigningconfigs.lambda.services.k8s.aws.yaml
+    - eventsourcemappings.lambda.services.k8s.aws.yaml
+    - functions.lambda.services.k8s.aws.yaml
+    - functionurlconfigs.lambda.services.k8s.aws.yaml
+    - layerversions.lambda.services.k8s.aws.yaml
+    - versions.lambda.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/lambda-controller@sha256:d6e2080be4be5e32a11eb81a4bbc331255f28d010f426384764e0d4c45c6f8eb
+    legacyPackage: ack-lambda-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.21.0
+  lambdamicrovms:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/lambdamicrovms-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - lambdamicrovms.services.k8s.aws
+      resources:
+      - microvmimages
+      - microvms
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - lambdamicrovms.services.k8s.aws
+      resources:
+      - microvmimages/status
+      - microvms/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - microvmimages.lambdamicrovms.services.k8s.aws.yaml
+    - microvms.lambdamicrovms.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/lambdamicrovms-controller@sha256:7b21ff842855250be5b741024d487aa927d707a0e82653f5d8a1e513b666d4b2
+    legacyPackage: ack-lambdamicrovms-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 0.7.0
+  memorydb:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/memorydb-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - memorydb.services.k8s.aws
+      resources:
+      - acls
+      - clusters
+      - parametergroups
+      - snapshots
+      - subnetgroups
+      - users
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - memorydb.services.k8s.aws
+      resources:
+      - acls/status
+      - clusters/status
+      - parametergroups/status
+      - snapshots/status
+      - subnetgroups/status
+      - users/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - sns.services.k8s.aws
+      resources:
+      - topics
+      - topics/status
+      verbs:
+      - get
+      - list
+    crds:
+    - acls.memorydb.services.k8s.aws.yaml
+    - clusters.memorydb.services.k8s.aws.yaml
+    - parametergroups.memorydb.services.k8s.aws.yaml
+    - snapshots.memorydb.services.k8s.aws.yaml
+    - subnetgroups.memorydb.services.k8s.aws.yaml
+    - users.memorydb.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/memorydb-controller@sha256:c1d2e36d941af1aa1bed00db5ee5ebee5046a84b32d23173b320aea1dd5f53f4
+    legacyPackage: ack-memorydb-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  mq:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/mq-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - mq.services.k8s.aws
+      resources:
+      - brokers
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - mq.services.k8s.aws
+      resources:
+      - brokers/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - brokers.mq.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/mq-controller@sha256:10b507ee829e2caf796309041a42af3c99641527058dba21052689e61d9c383e
+    legacyPackage: ack-mq-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.10.0
+  mwaa:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/mwaa-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - mwaa.services.k8s.aws
+      resources:
+      - environments
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - mwaa.services.k8s.aws
+      resources:
+      - environments/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - s3.services.k8s.aws
+      resources:
+      - buckets
+      - buckets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - environments.mwaa.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/mwaa-controller@sha256:add3cac1747640eb0b70e035712df367cc94c0740a49f6d06f4f4a339144a9a8
+    legacyPackage: ack-mwaa-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.6.0
+  mwaaserverless:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/mwaaserverless-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - mwaaserverless.services.k8s.aws
+      resources:
+      - workflows
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - mwaaserverless.services.k8s.aws
+      resources:
+      - workflows/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - s3.services.k8s.aws
+      resources:
+      - buckets
+      - buckets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - workflows.mwaaserverless.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/mwaaserverless-controller@sha256:078dbf661930e0636d14d78cae6276b7dfcf69ddd8f27963ab45318a70db79bf
+    legacyPackage: ack-mwaaserverless-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 0.5.0
+  networkfirewall:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/networkfirewall-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - vpcs
+      - vpcs/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - networkfirewall.services.k8s.aws
+      resources:
+      - firewallpolicies
+      - firewalls
+      - rulegroups
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - networkfirewall.services.k8s.aws
+      resources:
+      - firewallpolicies/status
+      - firewalls/status
+      - rulegroups/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - firewallpolicies.networkfirewall.services.k8s.aws.yaml
+    - firewalls.networkfirewall.services.k8s.aws.yaml
+    - rulegroups.networkfirewall.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/networkfirewall-controller@sha256:2ec3abb2582f8074d87bbe5a5d8f29c10291841a8f592d11cbb2d660a5cb95c0
+    legacyPackage: ack-networkfirewall-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.9.0
+  networkmanager:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/networkmanager-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - networkmanager.services.k8s.aws
+      resources:
+      - globalnetworks
+      - vpcattachments
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - networkmanager.services.k8s.aws
+      resources:
+      - globalnetworks/status
+      - vpcattachments/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - globalnetworks.networkmanager.services.k8s.aws.yaml
+    - vpcattachments.networkmanager.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/networkmanager-controller@sha256:211234c0a2afd85208f9c8cc8587ab447b8c69ebe354d1ec06ab746de021981d
+    legacyPackage: ack-networkmanager-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 0.1.0
+  opensearchserverless:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/opensearchserverless-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - opensearchserverless.services.k8s.aws
+      resources:
+      - accesspolicies
+      - collectiongroups
+      - collections
+      - lifecyclepolicies
+      - securitypolicies
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - opensearchserverless.services.k8s.aws
+      resources:
+      - accesspolicies/status
+      - collectiongroups/status
+      - collections/status
+      - lifecyclepolicies/status
+      - securitypolicies/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - accesspolicies.opensearchserverless.services.k8s.aws.yaml
+    - collectiongroups.opensearchserverless.services.k8s.aws.yaml
+    - collections.opensearchserverless.services.k8s.aws.yaml
+    - lifecyclepolicies.opensearchserverless.services.k8s.aws.yaml
+    - securitypolicies.opensearchserverless.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/opensearchserverless-controller@sha256:5146306a839fb99a9c017fe1a60ead72201a77121542322d87f7dc1bdd49be92
+    legacyPackage: ack-opensearchserverless-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.8.0
+  opensearchservice:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/opensearchservice-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - opensearchservice.services.k8s.aws
+      resources:
+      - domains
+      - vpcendpointaccesses
+      - vpcendpoints
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - opensearchservice.services.k8s.aws
+      resources:
+      - domains/status
+      verbs:
+      - get
+      - list
+      - patch
+      - update
+    - apiGroups:
+      - opensearchservice.services.k8s.aws
+      resources:
+      - vpcendpointaccesses/status
+      - vpcendpoints/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - domains.opensearchservice.services.k8s.aws.yaml
+    - vpcendpointaccesses.opensearchservice.services.k8s.aws.yaml
+    - vpcendpoints.opensearchservice.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/opensearchservice-controller@sha256:8d66e80e4cde5d0eaa8cf9ef5656ac2623f24a0e5abfa84425a6159bdf0d1ddd
+    legacyPackage: ack-opensearchservice-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.1
+  organizations:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/organizations-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - organizations.services.k8s.aws
+      resources:
+      - accounts
+      - organizationalunits
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - organizations.services.k8s.aws
+      resources:
+      - accounts/status
+      - organizationalunits/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - accounts.organizations.services.k8s.aws.yaml
+    - organizationalunits.organizations.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/organizations-controller@sha256:d982e6a633adcaa9f931582ea9a701e258e43ae62b59c5d466616aeb90e5f131
+    legacyPackage: ack-organizations-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.8.0
+  pipes:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/pipes-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - pipes.services.k8s.aws
+      resources:
+      - pipes
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - pipes.services.k8s.aws
+      resources:
+      - pipes/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - pipes.pipes.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/pipes-controller@sha256:6ea15640f8ed8dfadf9bd49e4d42e4311d443015a6efd348ea9f89a32c2df6ab
+    legacyPackage: ack-pipes-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.10.0
+  prometheusservice:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/prometheusservice-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - prometheusservice.services.k8s.aws
+      resources:
+      - alertmanagerdefinitions
+      - loggingconfigurations
+      - rulegroupsnamespaces
+      - workspaces
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - prometheusservice.services.k8s.aws
+      resources:
+      - alertmanagerdefinitions/status
+      - loggingconfigurations/status
+      - rulegroupsnamespaces/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - prometheusservice.services.k8s.aws
+      resources:
+      - workspaces/status
+      verbs:
+      - get
+      - list
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - alertmanagerdefinitions.prometheusservice.services.k8s.aws.yaml
+    - loggingconfigurations.prometheusservice.services.k8s.aws.yaml
+    - rulegroupsnamespaces.prometheusservice.services.k8s.aws.yaml
+    - workspaces.prometheusservice.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/prometheusservice-controller@sha256:dfd6bfb946cd0a704f6fcf81713bfc5e3d785dc6fae3ab8b9003eeb74ff23e7f
+    legacyPackage: ack-prometheusservice-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  quicksight:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/quicksight-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - quicksight.services.k8s.aws
+      resources:
+      - analyses
+      - dashboards
+      - datasets
+      - datasources
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - quicksight.services.k8s.aws
+      resources:
+      - analyses/status
+      - dashboards/status
+      - datasets/status
+      - datasources/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - rds.services.k8s.aws
+      resources:
+      - dbinstances
+      - dbinstances/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3.services.k8s.aws
+      resources:
+      - buckets
+      - buckets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - secretsmanager.services.k8s.aws
+      resources:
+      - secrets
+      - secrets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - analyses.quicksight.services.k8s.aws.yaml
+    - dashboards.quicksight.services.k8s.aws.yaml
+    - datasets.quicksight.services.k8s.aws.yaml
+    - datasources.quicksight.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/quicksight-controller@sha256:85ebeedc12e6abc3974994600cf19a8b36420481f01302212f11fa1323d1031c
+    legacyPackage: ack-quicksight-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.5.0
+  ram:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/ram-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ram.services.k8s.aws
+      resources:
+      - permissions
+      - resourceshares
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - ram.services.k8s.aws
+      resources:
+      - permissions/status
+      - resourceshares/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - permissions.ram.services.k8s.aws.yaml
+    - resourceshares.ram.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/ram-controller@sha256:042c4a461bef013dfac335dc377d9aee940463307337312b821140398df5ab78
+    legacyPackage: ack-ram-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.9.0
+  rds:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/rds-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - rds.services.k8s.aws
+      resources:
+      - dbclusterendpoints
+      - dbclusterparametergroups
+      - dbclusters
+      - dbclustersnapshots
+      - dbinstances
+      - dbparametergroups
+      - dbproxies
+      - dbsnapshots
+      - dbsubnetgroups
+      - globalclusters
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - rds.services.k8s.aws
+      resources:
+      - dbclusterendpoints/status
+      - dbclusterparametergroups/status
+      - dbclusters/status
+      - dbclustersnapshots/status
+      - dbinstances/status
+      - dbparametergroups/status
+      - dbproxies/status
+      - dbsnapshots/status
+      - dbsubnetgroups/status
+      - globalclusters/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - dbclusterendpoints.rds.services.k8s.aws.yaml
+    - dbclusterparametergroups.rds.services.k8s.aws.yaml
+    - dbclusters.rds.services.k8s.aws.yaml
+    - dbclustersnapshots.rds.services.k8s.aws.yaml
+    - dbinstances.rds.services.k8s.aws.yaml
+    - dbparametergroups.rds.services.k8s.aws.yaml
+    - dbproxies.rds.services.k8s.aws.yaml
+    - dbsnapshots.rds.services.k8s.aws.yaml
+    - dbsubnetgroups.rds.services.k8s.aws.yaml
+    - globalclusters.rds.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/rds-controller@sha256:e622d3f4df866a819ebf4eb43ae4abebc4f58d9087c5635d705ace4af183c73a
+    legacyPackage: ack-rds-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.16.1
+  recyclebin:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/recyclebin-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - recyclebin.services.k8s.aws
+      resources:
+      - rules
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - recyclebin.services.k8s.aws
+      resources:
+      - rules/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - rules.recyclebin.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/recyclebin-controller@sha256:fac7e62b1e8eaecdad515137ccddfab178c6008b36460e0c630b8b8dbb3d277c
+    legacyPackage: ack-recyclebin-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.8.0
+  route53:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/route53-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - route53.services.k8s.aws
+      resources:
+      - healthchecks
+      - hostedzones
+      - recordsets
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - route53.services.k8s.aws
+      resources:
+      - healthchecks/status
+      - hostedzones/status
+      - recordsets/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - healthchecks.route53.services.k8s.aws.yaml
+    - hostedzones.route53.services.k8s.aws.yaml
+    - recordsets.route53.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/route53-controller@sha256:434847073c0572e05a7655e6d219f66d242eebe6bc71d0f03308e6be80e3c819
+    legacyPackage: ack-route53-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.10.0
+  route53resolver:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/route53resolver-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      - vpcs
+      - vpcs/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - route53resolver.services.k8s.aws
+      resources:
+      - resolverendpoints
+      - resolverquerylogconfigassociations
+      - resolverquerylogconfigs
+      - resolverruleassociations
+      - resolverrules
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - route53resolver.services.k8s.aws
+      resources:
+      - resolverendpoints/status
+      - resolverquerylogconfigassociations/status
+      - resolverquerylogconfigs/status
+      - resolverruleassociations/status
+      - resolverrules/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - resolverendpoints.route53resolver.services.k8s.aws.yaml
+    - resolverquerylogconfigassociations.route53resolver.services.k8s.aws.yaml
+    - resolverquerylogconfigs.route53resolver.services.k8s.aws.yaml
+    - resolverruleassociations.route53resolver.services.k8s.aws.yaml
+    - resolverrules.route53resolver.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/route53resolver-controller@sha256:a00e87fa6efb11f595542b4c641d7d8e37dd20f7f75a04d7b5c00e4c1eda52bd
+    legacyPackage: ack-route53resolver-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.12.0
   s3:
-    version: "1.17.0"
-    image: "public.ecr.aws/aws-controllers-k8s/s3-controller@sha256:620212efaa8a4efc5f847e7e2f69b967f498f4c5f78d77e0b27c8ab4c36ddaba"
-    chart: "oci://public.ecr.aws/aws-controllers-k8s/s3-chart"
-    legacyPackage: "ack-s3-controller"
-    crds:
-      - s3.services.k8s.aws_buckets.yaml
-    namespaceRules:
-      - apiGroups: ["coordination.k8s.io"]
-        resources: ["leases"]
-        verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-      - apiGroups: [""]
-        resources: ["events"]
-        verbs: ["create", "patch"]
+    chart: oci://public.ecr.aws/aws-controllers-k8s/s3-chart
     clusterRules:
-      - apiGroups: [""]
-        resources: ["configmaps", "secrets"]
-        verbs: ["get", "list", "patch", "watch"]
-      - apiGroups: [""]
-        resources: ["namespaces"]
-        verbs: ["get", "list", "watch"]
-      - apiGroups: ["iam.services.k8s.aws"]
-        resources: ["roles", "roles/status"]
-        verbs: ["get", "list"]
-      - apiGroups: ["s3.services.k8s.aws"]
-        resources: ["buckets"]
-        verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
-      - apiGroups: ["s3.services.k8s.aws"]
-        resources: ["buckets/status"]
-        verbs: ["get", "patch", "update"]
-      - apiGroups: ["services.k8s.aws"]
-        resources: ["fieldexports", "iamroleselectors"]
-        verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
-      - apiGroups: ["services.k8s.aws"]
-        resources: ["fieldexports/status", "iamroleselectors/status"]
-        verbs: ["get", "patch", "update"]
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3.services.k8s.aws
+      resources:
+      - buckets
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - s3.services.k8s.aws
+      resources:
+      - buckets/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - buckets.s3.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/s3-controller@sha256:620212efaa8a4efc5f847e7e2f69b967f498f4c5f78d77e0b27c8ab4c36ddaba
+    legacyPackage: ack-s3-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.17.0
+  s3control:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/s3control-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - vpcs
+      - vpcs/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3control.services.k8s.aws
+      resources:
+      - accesspoints
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - s3control.services.k8s.aws
+      resources:
+      - accesspoints/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - accesspoints.s3control.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/s3control-controller@sha256:d9b3ed6b30d9f1d00b47cf87f249212e92d167ea1df6328ecccbfa07135ec136
+    legacyPackage: ack-s3control-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  s3files:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/s3files-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - ec2.services.k8s.aws
+      resources:
+      - securitygroups
+      - securitygroups/status
+      - subnets
+      - subnets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3.services.k8s.aws
+      resources:
+      - buckets
+      - buckets/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3files.services.k8s.aws
+      resources:
+      - accesspoints
+      - filesystems
+      - mounttargets
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - s3files.services.k8s.aws
+      resources:
+      - accesspoints/status
+      - filesystems/status
+      - mounttargets/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - accesspoints.s3files.services.k8s.aws.yaml
+    - filesystems.s3files.services.k8s.aws.yaml
+    - mounttargets.s3files.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/s3files-controller@sha256:87ccb277be7bc4a45c48c4d17831e9327e3f4aa1a894cf647f4a252b091a989f
+    legacyPackage: ack-s3files-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.6.0
+  s3tables:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/s3tables-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3tables.services.k8s.aws
+      resources:
+      - namespaces
+      - tablebuckets
+      - tables
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - s3tables.services.k8s.aws
+      resources:
+      - namespaces/status
+      - tablebuckets/status
+      - tables/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - namespaces.s3tables.services.k8s.aws.yaml
+    - tablebuckets.s3tables.services.k8s.aws.yaml
+    - tables.s3tables.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/s3tables-controller@sha256:924d98b2644f2e8248316647415833118626dbf8051a181cf76cdc8bb2324f40
+    legacyPackage: ack-s3tables-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.6.0
+  s3vectors:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/s3vectors-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - s3vectors.services.k8s.aws
+      resources:
+      - indices
+      - vectorbuckets
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - s3vectors.services.k8s.aws
+      resources:
+      - indices/status
+      - vectorbuckets/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - indices.s3vectors.services.k8s.aws.yaml
+    - vectorbuckets.s3vectors.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/s3vectors-controller@sha256:cbc5cf5a715502f56de52b5f6ea53203324753223043f58278ce8190df1b759f
+    legacyPackage: ack-s3vectors-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.6.0
+  sagemaker:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/sagemaker-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - sagemaker.services.k8s.aws
+      resources:
+      - apps
+      - dataqualityjobdefinitions
+      - domains
+      - endpointconfigs
+      - endpoints
+      - featuregroups
+      - hyperparametertuningjobs
+      - inferencecomponents
+      - labelingjobs
+      - modelbiasjobdefinitions
+      - modelexplainabilityjobdefinitions
+      - modelpackagegroups
+      - modelpackages
+      - modelqualityjobdefinitions
+      - models
+      - monitoringschedules
+      - notebookinstancelifecycleconfigs
+      - notebookinstances
+      - pipelineexecutions
+      - pipelines
+      - processingjobs
+      - projects
+      - spaces
+      - trainingjobs
+      - transformjobs
+      - userprofiles
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - sagemaker.services.k8s.aws
+      resources:
+      - apps/status
+      - dataqualityjobdefinitions/status
+      - domains/status
+      - endpointconfigs/status
+      - endpoints/status
+      - featuregroups/status
+      - hyperparametertuningjobs/status
+      - inferencecomponents/status
+      - labelingjobs/status
+      - modelbiasjobdefinitions/status
+      - modelexplainabilityjobdefinitions/status
+      - modelpackagegroups/status
+      - modelpackages/status
+      - modelqualityjobdefinitions/status
+      - models/status
+      - monitoringschedules/status
+      - notebookinstancelifecycleconfigs/status
+      - notebookinstances/status
+      - pipelineexecutions/status
+      - pipelines/status
+      - processingjobs/status
+      - projects/status
+      - spaces/status
+      - trainingjobs/status
+      - transformjobs/status
+      - userprofiles/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - apps.sagemaker.services.k8s.aws.yaml
+    - dataqualityjobdefinitions.sagemaker.services.k8s.aws.yaml
+    - domains.sagemaker.services.k8s.aws.yaml
+    - endpointconfigs.sagemaker.services.k8s.aws.yaml
+    - endpoints.sagemaker.services.k8s.aws.yaml
+    - featuregroups.sagemaker.services.k8s.aws.yaml
+    - hyperparametertuningjobs.sagemaker.services.k8s.aws.yaml
+    - inferencecomponents.sagemaker.services.k8s.aws.yaml
+    - labelingjobs.sagemaker.services.k8s.aws.yaml
+    - modelbiasjobdefinitions.sagemaker.services.k8s.aws.yaml
+    - modelexplainabilityjobdefinitions.sagemaker.services.k8s.aws.yaml
+    - modelpackagegroups.sagemaker.services.k8s.aws.yaml
+    - modelpackages.sagemaker.services.k8s.aws.yaml
+    - modelqualityjobdefinitions.sagemaker.services.k8s.aws.yaml
+    - models.sagemaker.services.k8s.aws.yaml
+    - monitoringschedules.sagemaker.services.k8s.aws.yaml
+    - notebookinstancelifecycleconfigs.sagemaker.services.k8s.aws.yaml
+    - notebookinstances.sagemaker.services.k8s.aws.yaml
+    - pipelineexecutions.sagemaker.services.k8s.aws.yaml
+    - pipelines.sagemaker.services.k8s.aws.yaml
+    - processingjobs.sagemaker.services.k8s.aws.yaml
+    - projects.sagemaker.services.k8s.aws.yaml
+    - spaces.sagemaker.services.k8s.aws.yaml
+    - trainingjobs.sagemaker.services.k8s.aws.yaml
+    - transformjobs.sagemaker.services.k8s.aws.yaml
+    - userprofiles.sagemaker.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/sagemaker-controller@sha256:dae79c0081c8a12547340c49f64fcfc15ca5ffdfe304120b502d08dfc9158b02
+    legacyPackage: ack-sagemaker-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.15.1
+  secretsmanager:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/secretsmanager-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - secretsmanager.services.k8s.aws
+      resources:
+      - secrets
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - secretsmanager.services.k8s.aws
+      resources:
+      - secrets/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - secrets.secretsmanager.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/secretsmanager-controller@sha256:46ad2ca26458043854865263b0ad9b4d0a995c8c390be10bd1c28c412c66f619
+    legacyPackage: ack-secretsmanager-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.10.0
+  ses:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/ses-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - ses.services.k8s.aws
+      resources:
+      - configurationsets
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - ses.services.k8s.aws
+      resources:
+      - configurationsets/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - configurationsets.ses.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/ses-controller@sha256:28e4b5204ce8c10ab8d17b490ac34aef47e9403e4d2cf8d663a3c6fb56d539d6
+    legacyPackage: ack-ses-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.9.0
+  sfn:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/sfn-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - sfn.services.k8s.aws
+      resources:
+      - activities
+      - statemachinealiases
+      - statemachines
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - sfn.services.k8s.aws
+      resources:
+      - activities/status
+      - statemachinealiases/status
+      - statemachines/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - activities.sfn.services.k8s.aws.yaml
+    - statemachinealiases.sfn.services.k8s.aws.yaml
+    - statemachines.sfn.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/sfn-controller@sha256:be8ea44c068aa6597ab4fadf712e887862026487dadb57224c4ce89fb40324f7
+    legacyPackage: ack-sfn-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  sns:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/sns-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - policies
+      - policies/status
+      - roles
+      - roles/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - sns.services.k8s.aws
+      resources:
+      - platformapplications
+      - platformendpoints
+      - subscriptions
+      - topics
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - sns.services.k8s.aws
+      resources:
+      - platformapplications/status
+      - platformendpoints/status
+      - subscriptions/status
+      - topics/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - platformapplications.sns.services.k8s.aws.yaml
+    - platformendpoints.sns.services.k8s.aws.yaml
+    - subscriptions.sns.services.k8s.aws.yaml
+    - topics.sns.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/sns-controller@sha256:2752eea2656c064efd25531ef345fa29c28bbd1223d410aa89c4e9d0f061fb6f
+    legacyPackage: ack-sns-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.15.0
   sqs:
-    version: "1.11.0"
-    image: "public.ecr.aws/aws-controllers-k8s/sqs-controller@sha256:ea334338b6204f173477ae1f8b4c0264fb02b7929d9cac13b9140edfb80941fe"
-    chart: "oci://public.ecr.aws/aws-controllers-k8s/sqs-chart"
-    legacyPackage: "ack-sqs-controller"
-    crds:
-      - sqs.services.k8s.aws_queues.yaml
-    namespaceRules:
-      - apiGroups: ["coordination.k8s.io"]
-        resources: ["leases"]
-        verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-      - apiGroups: [""]
-        resources: ["events"]
-        verbs: ["create", "patch"]
+    chart: oci://public.ecr.aws/aws-controllers-k8s/sqs-chart
     clusterRules:
-      - apiGroups: [""]
-        resources: ["configmaps", "secrets"]
-        verbs: ["get", "list", "patch", "watch"]
-      - apiGroups: [""]
-        resources: ["namespaces"]
-        verbs: ["get", "list", "watch"]
-      - apiGroups: ["iam.services.k8s.aws"]
-        resources: ["policies", "policies/status"]
-        verbs: ["get", "list"]
-      - apiGroups: ["kms.services.k8s.aws"]
-        resources: ["keys", "keys/status"]
-        verbs: ["get", "list"]
-      - apiGroups: ["services.k8s.aws"]
-        resources: ["fieldexports", "iamroleselectors"]
-        verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
-      - apiGroups: ["services.k8s.aws"]
-        resources: ["fieldexports/status", "iamroleselectors/status"]
-        verbs: ["get", "patch", "update"]
-      - apiGroups: ["sqs.services.k8s.aws"]
-        resources: ["queues"]
-        verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
-      - apiGroups: ["sqs.services.k8s.aws"]
-        resources: ["queues/status"]
-        verbs: ["get", "patch", "update"]
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - iam.services.k8s.aws
+      resources:
+      - policies
+      - policies/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - sqs.services.k8s.aws
+      resources:
+      - queues
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - sqs.services.k8s.aws
+      resources:
+      - queues/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - queues.sqs.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/sqs-controller@sha256:ea334338b6204f173477ae1f8b4c0264fb02b7929d9cac13b9140edfb80941fe
+    legacyPackage: ack-sqs-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+  ssm:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/ssm-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - kms.services.k8s.aws
+      resources:
+      - keys
+      - keys/status
+      verbs:
+      - get
+      - list
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - ssm.services.k8s.aws
+      resources:
+      - documents
+      - parameters
+      - patchbaselines
+      - resourcedatasyncs
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - ssm.services.k8s.aws
+      resources:
+      - documents/status
+      - parameters/status
+      - patchbaselines/status
+      - resourcedatasyncs/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - documents.ssm.services.k8s.aws.yaml
+    - parameters.ssm.services.k8s.aws.yaml
+    - patchbaselines.ssm.services.k8s.aws.yaml
+    - resourcedatasyncs.ssm.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/ssm-controller@sha256:22a42e955ea26438d1c8987c1a9d0d2fd30fb02f5e759ea070ad467d648e1e1a
+    legacyPackage: ack-ssm-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.10.0
+  wafv2:
+    chart: oci://public.ecr.aws/aws-controllers-k8s/wafv2-chart
+    clusterRules:
+    - apiGroups:
+      - ""
+      resources:
+      - configmaps
+      - secrets
+      verbs:
+      - get
+      - list
+      - patch
+      - watch
+    - apiGroups:
+      - ""
+      resources:
+      - namespaces
+      verbs:
+      - get
+      - list
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports
+      - iamroleselectors
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - services.k8s.aws
+      resources:
+      - fieldexports/status
+      - iamroleselectors/status
+      verbs:
+      - get
+      - patch
+      - update
+    - apiGroups:
+      - wafv2.services.k8s.aws
+      resources:
+      - ipsets
+      - rulegroups
+      - webacls
+      verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+    - apiGroups:
+      - wafv2.services.k8s.aws
+      resources:
+      - ipsets/status
+      - rulegroups/status
+      - webacls/status
+      verbs:
+      - get
+      - patch
+      - update
+    crds:
+    - ipsets.wafv2.services.k8s.aws.yaml
+    - rulegroups.wafv2.services.k8s.aws.yaml
+    - webacls.wafv2.services.k8s.aws.yaml
+    image: public.ecr.aws/aws-controllers-k8s/wafv2-controller@sha256:32204a03912f894397c96c2cf0882bf95f88eaf1cff7701f787cd33cb2bd080a
+    legacyPackage: ack-wafv2-controller
+    namespaceRules:
+    - apiGroups:
+      - coordination.k8s.io
+      resources:
+      - leases
+      verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+    - apiGroups:
+      - ""
+      resources:
+      - events
+      verbs:
+      - create
+      - patch
+    version: 1.11.0
+sharedCRDs:
+- services.k8s.aws_fieldexports.yaml
+- services.k8s.aws_iamroleselectors.yaml
+sourceCommit: 76ef54dcd609e1778f6248d9533e557023c919f2
+updatedAt: "2026-12-29T19:22:33Z"
