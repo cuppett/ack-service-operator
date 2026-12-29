@@ -106,7 +106,12 @@ def main():
                                 "replicas": 1,
                                 "selector": {"matchLabels": labels},
                                 "template": {
-                                    "metadata": {"labels": labels},
+                                    "metadata": {
+                                        "labels": labels,
+                                        "annotations": {
+                                            "openshift.io/required-scc": "restricted-v2",
+                                        },
+                                    },
                                     "spec": {
                                         "serviceAccountName": sa_name,
                                         "securityContext": {
@@ -130,6 +135,23 @@ def main():
                                                         },
                                                     }
                                                 ],
+                                                "ports": [
+                                                    {"name": "health", "containerPort": 8081, "protocol": "TCP"},
+                                                ],
+                                                "livenessProbe": {
+                                                    "httpGet": {"path": "/healthz", "port": 8081},
+                                                    "initialDelaySeconds": 15,
+                                                    "periodSeconds": 20,
+                                                },
+                                                "readinessProbe": {
+                                                    "httpGet": {"path": "/readyz", "port": 8081},
+                                                    "initialDelaySeconds": 5,
+                                                    "periodSeconds": 10,
+                                                },
+                                                "resources": {
+                                                    "requests": {"cpu": "50m", "memory": "128Mi"},
+                                                    "limits": {"cpu": "500m", "memory": "256Mi"},
+                                                },
                                                 "securityContext": {
                                                     "allowPrivilegeEscalation": False,
                                                     "readOnlyRootFilesystem": True,
