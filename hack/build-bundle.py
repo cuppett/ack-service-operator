@@ -25,12 +25,13 @@ def yq_json(path: pathlib.Path):
 
 
 def main():
-    if len(sys.argv) not in (3, 4):
-        sys.exit("usage: build-bundle.py VERSION MANAGER_IMAGE@sha256:... [OUT_DIR]")
+    if len(sys.argv) not in (3, 4, 5):
+        sys.exit("usage: build-bundle.py VERSION MANAGER_IMAGE@sha256:... [OUT_DIR] [REPLACES_CSV]")
 
     version = sys.argv[1].lstrip("v")
     manager_img = sys.argv[2]
-    out = pathlib.Path(sys.argv[3]) if len(sys.argv) == 4 else ROOT / "dist" / "bundle"
+    out = pathlib.Path(sys.argv[3]) if len(sys.argv) >= 4 else ROOT / "dist" / "bundle"
+    replaces = sys.argv[4] if len(sys.argv) == 5 else ""
 
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?", version):
         sys.exit(f"invalid semver version: {version}")
@@ -180,6 +181,8 @@ def main():
             "relatedImages": related_images,
         },
     }
+    if replaces:
+        csv["spec"]["replaces"] = replaces
 
     (out / "manifests" / f"{pkg}.clusterserviceversion.yaml").write_text(json.dumps(csv, indent=2) + "\n")
 
