@@ -21,11 +21,13 @@ import (
 	"fmt"
 	"strings"
 
-	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/selection"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -42,12 +44,26 @@ var (
 		Version: "v1alpha1",
 		Kind:    "InstallPlanList",
 	}
-	csvListGVK = schema.GroupVersionKind{
+	csvGVK = schema.GroupVersionKind{
 		Group:   "operators.coreos.com",
 		Version: "v1alpha1",
-		Kind:    "ClusterServiceVersionList",
+		Kind:    "ClusterServiceVersion",
 	}
+	deploymentGVK = schema.GroupVersionKind{
+		Group:   "apps",
+		Version: "v1",
+		Kind:    "Deployment",
+	}
+	notCopiedCSVSelector = mustNotCopiedSelector()
 )
+
+func mustNotCopiedSelector() labels.Selector {
+	req, err := labels.NewRequirement("olm.copiedFrom", selection.DoesNotExist, nil)
+	if err != nil {
+		panic(err)
+	}
+	return labels.NewSelector().Add(*req)
+}
 
 // Result describes whether a competing standalone ACK installation was detected.
 type Result struct {
@@ -129,10 +145,12 @@ func (d *Detector) checkInstallPlans(ctx context.Context, pkg string) (Result, e
 	return Result{}, nil
 }
 
+// checkCSVs uses metadata-only PartialObjectMetadataList plus a server-side !olm.copiedFrom
+// selector so OpenShift's thousands of copied CSVs are never fetched into manager memory.
 func (d *Detector) checkCSVs(ctx context.Context, pkg string) (Result, error) {
-	list := &unstructured.UnstructuredList{}
-	list.SetGroupVersionKind(csvListGVK)
-	if err := d.Client.List(ctx, list); err != nil {
+	list := &metav1.PartialObjectMetadataList{}
+	list.SetGroupVersionKind(csvGVK)
+	if err := d.Client.List(ctx, list, &client.ListOptions{LabelSelector: notCopiedCSVSelector}); err != nil {
 		if meta.IsNoMatchError(err) {
 			return Result{}, nil
 		}
@@ -140,22 +158,25 @@ func (d *Detector) checkCSVs(ctx context.Context, pkg string) (Result, error) {
 	}
 	prefix := pkg + "."
 	for _, item := range list.Items {
-		if _, copied := item.GetLabels()["olm.copiedFrom"]; copied {
+		if _, copied := item.Labels["olm.copiedFrom"]; copied {
 			continue
 		}
-		if strings.HasPrefix(item.GetName(), prefix) {
+		if strings.HasPrefix(item.Name, prefix) {
 			return Result{
 				Blocked: true,
-				Reason:  fmt.Sprintf("legacy ClusterServiceVersion %s/%s exists", item.GetNamespace(), item.GetName()),
+				Reason:  fmt.Sprintf("legacy ClusterServiceVersion %s/%s exists", item.Namespace, item.Name),
 			}, nil
 		}
 	}
 	return Result{}, nil
 }
 
+// checkDeployments uses metadata-only PartialObjectMetadataList to avoid pulling full
+// PodTemplates across every namespace on large clusters.
 func (d *Detector) checkDeployments(ctx context.Context, pkg string) (Result, error) {
-	var list appsv1.DeploymentList
-	if err := d.Client.List(ctx, &list); err != nil {
+	list := &metav1.PartialObjectMetadataList{}
+	list.SetGroupVersionKind(deploymentGVK)
+	if err := d.Client.List(ctx, list); err != nil {
 		return Result{}, fmt.Errorf("list Deployments: %w", err)
 	}
 	for _, dep := range list.Items {
