@@ -1,0 +1,37 @@
+apiVersion: ack.cuppett.dev/v1alpha1
+kind: ACKServiceController
+metadata:
+  name: s3
+spec:
+  service: s3
+  mode: Staged
+  region: us-east-2
+  watchNamespaces:
+    - default
+  iam:
+    roleARN: arn:aws:iam::111122223333:role/ack-s3-controller
+    audience: sts.amazonaws.com
+  crdManagement:
+    mode: Apply
+  workload:
+    logLevel: info
+    enableCARM: false
+---
+apiVersion: ack.cuppett.dev/v1alpha1
+kind: ACKServiceController
+metadata:
+  name: sqs
+spec:
+  service: sqs
+  mode: Staged
+  region: us-east-2
+  watchNamespaces:
+    - default
+  iam:
+    roleARN: arn:aws:iam::111122223333:role/ack-sqs-controller
+    audience: sts.amazonaws.com
+  crdManagement:
+    mode: Apply
+  workload:
+    logLevel: info
+    enableCARM: false

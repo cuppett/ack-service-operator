@@ -1,0 +1,31 @@
+name: Weekly ACK Lockfile Sync
+
+on:
+  schedule:
+    # Weekly rolling lockfile sync (Mondays at 14:00 UTC)
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Reason for manual/CVE fast-track sync"
+        required: false
+        default: "manual-cve-fast-track"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Verify lockfile, manifests, and tests
+        run: |
+          make manifests generate vet test
+          # TODO: wire scripts/sync-lockfile to refresh internal/lockfile/lockfile.yaml
+          # and internal/lockfile/crds/*.yaml into a single rolling PR branch
+          # `bot/weekly-ack-lockfile-sync`.
