@@ -187,4 +187,41 @@ var _ = Describe("ACKServiceController Controller", func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "buckets.s3.services.k8s.aws"}, &bucketCRDAfter)).To(Succeed())
 		Expect(bucketCRDAfter.UID).To(Equal(bucketCRD.UID))
 	})
+
+	It("deploys child service controllers into a separate ControllersNamespace when configured", func() {
+		const childNS = "ack-controllers-isolated"
+		ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: childNS}}
+		err := k8sClient.Create(ctx, ns)
+		if err != nil && !apierrors.IsAlreadyExists(err) {
+			Expect(err).NotTo(HaveOccurred())
+		}
+		reconciler.ControllersNamespace = childNS
+
+		cr := &ackv1alpha1.ACKServiceController{
+			ObjectMeta: metav1.ObjectMeta{Name: "sqs-isolated"},
+			Spec: ackv1alpha1.ACKServiceControllerSpec{
+				Service: "sqs",
+				Mode:    ackv1alpha1.ActivationModeStaged,
+				Region:  "us-east-2",
+				IAM:     ackv1alpha1.IAMConfig{RoleARN: "arn:aws:iam::641875867446:role/ack-test-sqs"},
+				CRDManagement: ackv1alpha1.CRDManagementSpec{
+					Mode: ackv1alpha1.CRDManagementModeNone,
+				},
+			},
+		}
+		Expect(k8sClient.Create(ctx, cr)).To(Succeed())
+		_, err = reconcileTwice(ctx, "sqs-isolated")
+		Expect(err).NotTo(HaveOccurred())
+
+		var dep appsv1.Deployment
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: childNS, Name: render.ResourceName("sqs")}, &dep)).To(Succeed())
+		err = k8sClient.Get(ctx, types.NamespacedName{Namespace: opNamespace, Name: render.ResourceName("sqs")}, &dep)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+
+		Expect(k8sClient.Delete(ctx, cr)).To(Succeed())
+		_, err = reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "sqs-isolated"}})
+		Expect(err).NotTo(HaveOccurred())
+		err = k8sClient.Get(ctx, types.NamespacedName{Namespace: childNS, Name: render.ResourceName("sqs")}, &dep)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+	})
 })

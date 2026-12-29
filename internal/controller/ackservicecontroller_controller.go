@@ -51,24 +51,37 @@ const (
 // ACKServiceControllerReconciler reconciles an ACKServiceController object.
 type ACKServiceControllerReconciler struct {
 	client.Client
-	Scheme            *runtime.Scheme
-	OperatorNamespace string
-	Lockfile          *lockfile.Lockfile
-	OverlapDetector   *overlap.Detector
-	CRDApplier        *crds.Applier
+	Scheme               *runtime.Scheme
+	OperatorNamespace    string
+	ControllersNamespace string
+	Lockfile             *lockfile.Lockfile
+	OverlapDetector      *overlap.Detector
+	CRDApplier           *crds.Applier
 }
 
+func (r *ACKServiceControllerReconciler) targetNamespace() string {
+	if r.ControllersNamespace != "" {
+		return r.ControllersNamespace
+	}
+	return r.OperatorNamespace
+}
+
+// Cluster-scoped RBAC (minimum required; no workload writes cluster-wide, no bind/escalate, no CRD delete):
 // +kubebuilder:rbac:groups=ack.cuppett.dev,resources=ackservicecontrollers,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=ack.cuppett.dev,resources=ackservicecontrollers/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=ack.cuppett.dev,resources=ackservicecontrollers/finalizers,verbs=update
 // +kubebuilder:rbac:groups=apiextensions.k8s.io,resources=customresourcedefinitions,verbs=get;list;watch;create;patch;update
-// +kubebuilder:rbac:groups="",resources=serviceaccounts;configmaps,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
-// +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
-// +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=roles;clusterroles;rolebindings;clusterrolebindings,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=apps,resources=deployments,verbs=list
+// +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles;clusterrolebindings,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=operators.coreos.com,resources=subscriptions;installplans;clusterserviceversions,verbs=list;watch
+//
+// Namespace-scoped RBAC (confined to the operator/controllers namespace only):
+// +kubebuilder:rbac:namespace=system,groups="",resources=serviceaccounts;configmaps,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:namespace=system,groups="",resources=events,verbs=create;patch
+// +kubebuilder:rbac:namespace=system,groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:namespace=system,groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:namespace=system,groups=rbac.authorization.k8s.io,resources=roles;rolebindings,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile converges one ACKServiceController registration.
 func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -79,8 +92,8 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
-	if r.OperatorNamespace == "" {
-		return ctrl.Result{}, fmt.Errorf("operator namespace is not configured")
+	if r.targetNamespace() == "" {
+		return ctrl.Result{}, fmt.Errorf("controllers namespace is not configured")
 	}
 
 	if !cr.DeletionTimestamp.IsZero() {
@@ -186,7 +199,7 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 	// 4. Observe actual Deployment and Pod state to set accurate Phase & Ready condition.
 	depName := render.ResourceName(cr.Spec.Service)
 	var liveDep appsv1.Deployment
-	if err := r.Get(ctx, types.NamespacedName{Namespace: r.OperatorNamespace, Name: depName}, &liveDep); err != nil {
+	if err := r.Get(ctx, types.NamespacedName{Namespace: r.targetNamespace(), Name: depName}, &liveDep); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -211,7 +224,7 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 		// Staged (desiredReplicas == 0)
 		var managedPods corev1.PodList
 		if err := r.List(ctx, &managedPods,
-			client.InNamespace(r.OperatorNamespace),
+			client.InNamespace(r.targetNamespace()),
 			client.MatchingLabels{
 				render.ServiceLabel:    cr.Spec.Service,
 				overlap.ManagedByLabel: render.ManagedByValue,
@@ -243,7 +256,7 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 	entry lockfile.ServiceEntry,
 	replicas int32,
 ) error {
-	b := render.ForController(cr, entry, r.OperatorNamespace, replicas)
+	b := render.ForController(cr, entry, r.targetNamespace(), replicas)
 
 	sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: b.ServiceAccount.Name, Namespace: b.ServiceAccount.Namespace}}
 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, sa, func() error {
@@ -339,16 +352,17 @@ func (r *ACKServiceControllerReconciler) reconcileDelete(ctx context.Context, cr
 	baseName := render.ResourceName(cr.Spec.Service)
 	cmName := render.ConfigMapName(cr.Spec.Service)
 
+	targetNS := r.targetNamespace()
 	toDelete := []client.Object{
-		&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: r.OperatorNamespace}},
+		&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
 		&rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: baseName}},
 		&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: baseName}},
 		&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: render.TenantEditorRoleName(cr.Spec.Service)}},
 		&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: render.TenantViewerRoleName(cr.Spec.Service)}},
-		&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: r.OperatorNamespace}},
-		&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: r.OperatorNamespace}},
-		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: cmName, Namespace: r.OperatorNamespace}},
-		&corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: r.OperatorNamespace}},
+		&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
+		&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
+		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: cmName, Namespace: targetNS}},
+		&corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
 	}
 	for _, obj := range toDelete {
 		if err := r.Delete(ctx, obj); err != nil && !apierrors.IsNotFound(err) {

@@ -74,6 +74,7 @@ func main() {
 	var secureMetrics bool
 	var enableHTTP2 bool
 	var operatorNamespace string
+	var controllersNamespace string
 	var tlsOpts []func(*tls.Config)
 
 	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
@@ -96,7 +97,9 @@ func main() {
 	flag.BoolVar(&enableHTTP2, "enable-http2", false,
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
 	flag.StringVar(&operatorNamespace, "operator-namespace", os.Getenv("OPERATOR_NAMESPACE"),
-		"Namespace in which managed child ACK service controllers are deployed (or set OPERATOR_NAMESPACE via Downward API).")
+		"Namespace where the umbrella manager runs and holds its leader-election lease (or set OPERATOR_NAMESPACE via Downward API).")
+	flag.StringVar(&controllersNamespace, "controllers-namespace", os.Getenv("CONTROLLERS_NAMESPACE"),
+		"Namespace where managed child ACK service controllers are deployed (defaults to --operator-namespace).")
 
 	opts := zap.Options{
 		Development: true,
@@ -109,6 +112,9 @@ func main() {
 	if operatorNamespace == "" {
 		setupLog.Error(nil, "operator namespace is required: pass --operator-namespace or set OPERATOR_NAMESPACE")
 		os.Exit(1)
+	}
+	if controllersNamespace == "" {
+		controllersNamespace = operatorNamespace
 	}
 
 	lf, err := lockfile.Load()
@@ -155,16 +161,17 @@ func main() {
 		overlap.ManagedByLabel: render.ManagedByValue,
 	})
 	nsScope := map[string]cache.Config{
-		operatorNamespace: {},
+		controllersNamespace: {},
 	}
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
-		Scheme:                 scheme,
-		Metrics:                metricsServerOptions,
-		WebhookServer:          webhookServer,
-		HealthProbeBindAddress: probeAddr,
-		LeaderElection:         enableLeaderElection,
-		LeaderElectionID:       "aa2e9344.cuppett.dev",
+		Scheme:                  scheme,
+		Metrics:                 metricsServerOptions,
+		WebhookServer:           webhookServer,
+		HealthProbeBindAddress:  probeAddr,
+		LeaderElection:          enableLeaderElection,
+		LeaderElectionID:        "aa2e9344.cuppett.dev",
+		LeaderElectionNamespace: operatorNamespace,
 		Cache: cache.Options{
 			ByObject: map[client.Object]cache.ByObject{
 				&appsv1.Deployment{}:         {Namespaces: nsScope},
@@ -192,12 +199,13 @@ func main() {
 	}
 
 	if err := (&controller.ACKServiceControllerReconciler{
-		Client:            mgr.GetClient(),
-		Scheme:            mgr.GetScheme(),
-		OperatorNamespace: operatorNamespace,
-		Lockfile:          lf,
-		OverlapDetector:   &overlap.Detector{Client: mgr.GetAPIReader()},
-		CRDApplier:        &crds.Applier{Client: mgr.GetClient(), Lockfile: lf},
+		Client:               mgr.GetClient(),
+		Scheme:               mgr.GetScheme(),
+		OperatorNamespace:    operatorNamespace,
+		ControllersNamespace: controllersNamespace,
+		Lockfile:             lf,
+		OverlapDetector:      &overlap.Detector{Client: mgr.GetAPIReader()},
+		CRDApplier:           &crds.Applier{Client: mgr.GetClient(), Lockfile: lf},
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "ackservicecontroller")
 		os.Exit(1)
@@ -213,7 +221,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	setupLog.Info("Starting manager", "operatorNamespace", operatorNamespace)
+	setupLog.Info("Starting manager", "operatorNamespace", operatorNamespace, "controllersNamespace", controllersNamespace)
 	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)

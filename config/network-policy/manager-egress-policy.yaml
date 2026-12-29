@@ -1,0 +1,49 @@
+# Restricts ack-service-operator-controller-manager to Kubernetes API server + DNS
+# egress only (zero internet or AWS API egress). Child ACK service controllers need
+# HTTPS egress to *.amazonaws.com and are intentionally NOT matched by this selector.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ack-service-operator-manager-egress
+  namespace: system
+  labels:
+    app.kubernetes.io/name: ack-service-operator
+spec:
+  podSelector:
+    matchLabels:
+      control-plane: controller-manager
+      app.kubernetes.io/name: ack-service-operator
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # Allow kubelet health probes and optional Prometheus metrics scraping only.
+  - ports:
+    - protocol: TCP
+      port: 8081
+    - protocol: TCP
+      port: 8443
+  egress:
+  # Cluster DNS (OpenShift openshift-dns / kube-dns)
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: openshift-dns
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+    - protocol: UDP
+      port: 5353
+    - protocol: TCP
+      port: 5353
+  # Kubernetes API server (standard 443 and 6443; tighten with ipBlock if your cluster has a fixed API CIDR)
+  - ports:
+    - protocol: TCP
+      port: 443
+    - protocol: TCP
+      port: 6443

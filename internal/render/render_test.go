@@ -117,8 +117,25 @@ func TestTenantRolesAcrossAll73Services(t *testing.T) {
 		t.Fatalf("read config/rbac/role.yaml: %v", err)
 	}
 	var mgrRole rbacv1.ClusterRole
-	if err := yaml.Unmarshal(raw, &mgrRole); err != nil {
-		t.Fatalf("parse manager role: %v", err)
+	for _, doc := range strings.Split(string(raw), "\n---") {
+		doc = strings.TrimSpace(doc)
+		if doc == "" {
+			continue
+		}
+		var hdr struct {
+			Kind string `json:"kind"`
+		}
+		if err := yaml.Unmarshal([]byte(doc), &hdr); err != nil {
+			t.Fatalf("parse role.yaml header: %v", err)
+		}
+		if hdr.Kind == "ClusterRole" {
+			if err := yaml.Unmarshal([]byte(doc), &mgrRole); err != nil {
+				t.Fatalf("parse manager ClusterRole: %v", err)
+			}
+		}
+	}
+	if len(mgrRole.Rules) == 0 {
+		t.Fatalf("no ClusterRole found in config/rbac/role.yaml")
 	}
 
 	type perm struct{ group, resource, verb string }
