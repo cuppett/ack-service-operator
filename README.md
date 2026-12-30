@@ -48,11 +48,13 @@ spec:
 
 ## Documentation & Agent Skills
 
-- **[`docs/RELEASE.md`](docs/RELEASE.md)** — weekly lockfile sync, container-arg drift gating, release notes generation, and GHCR/SLSA release publishing.
+- **[`docs/INSTALL.md`](docs/INSTALL.md)** — quickstart for installing `ack-service-operator` from the GHCR catalog, creating per-service STS IAM roles, and registering single-replica or 2-replica HA controllers.
 - **[`docs/MIGRATION.md`](docs/MIGRATION.md)** — zero-downtime runbook for migrating standalone `ack-*-controller` installations onto `ack-service-operator` (and rollback).
+- **[`docs/RELEASE.md`](docs/RELEASE.md)** — weekly lockfile sync, container-arg drift gating, release notes generation, and GHCR/SLSA release publishing.
 - **Portable agent SOP skills (`skills/`):**
+  - `skills/install-operator/SKILL.md` — install the operator and register a service controller on any OpenShift cluster.
+  - `skills/migrate-service/SKILL.md` — portable SOP for migrating a live standalone ACK service controller.
   - `skills/release-prep/SKILL.md` — release audit, upstream changelog review, tagging, and GHCR verification.
-  - `skills/migrate-service/SKILL.md` — portable SOP for migrating a live ACK service controller.
   - **Claude Code:** auto-discovered via symlinks in `.claude/skills/`.
   - **Hermes Agent:** add `<repo>/skills` to `skills.external_dirs`.
 
