@@ -1,7 +1,8 @@
 # Build the manager binary
-# Override BASE_IMAGE to build from another registry, e.g. docker.io/library/golang:1.26
-ARG BASE_IMAGE=golang:1.26
-FROM ${BASE_IMAGE} AS builder
+# Red Hat Hardened Images (Project Hummingbird) via the anonymous access
+# endpoint - registry.redhat.com itself requires a Red Hat login, which CI
+# workflows do not carry.
+FROM registry.access.redhat.com/hi/go:1.27 AS builder
 ARG TARGETOS
 ARG TARGETARCH
 
@@ -14,18 +15,24 @@ COPY go.sum go.sum
 RUN go mod download
 
 # Copy the Go source (relies on .dockerignore to filter)
-COPY . .
+COPY cmd/ cmd/
+COPY api/ api/
+COPY internal/ internal/
 
 # Build
-# the GOARCH has no default value to allow the binary to be built according to the host where the command
-# was called. For example, if we call make docker-build in a local env which has the Apple Silicon M1 SO
-# the docker BUILDPLATFORM arg will be linux/arm64 when for Apple x86 it will be linux/amd64. Therefore,
-# by leaving it empty we can ensure that the container and binary shipped on it will have the same platform.
-RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -a -o manager cmd/main.go
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -a -o manager ./cmd/main.go
 
-# Use distroless as minimal base image to package the manager binary
-# Refer to https://github.com/GoogleContainerTools/distroless for more details
-FROM gcr.io/distroless/static:nonroot
+# Use the Red Hat Hardened Images static base to package the manager binary.
+# It carries no shell and no glibc - only CA certs and tzdata - which is all a
+# static CGO_ENABLED=0 binary needs. See https://images.redhat.com/ for the
+# Hardened Images catalog. Pulled anonymously from registry.access.redhat.com.
+FROM registry.access.redhat.com/hi/static:latest
+
+LABEL maintainer="Stephen Cuppett <scuppett@redhat.com>" \
+      org.opencontainers.image.title="ack-service-operator" \
+      org.opencontainers.image.description="Umbrella operator for managing independent upstream AWS Controllers for Kubernetes (ACK) service controllers" \
+      org.opencontainers.image.source="https://github.com/cuppett/ack-service-operator"
+
 WORKDIR /
 COPY --from=builder /workspace/manager .
 USER 65532:65532
