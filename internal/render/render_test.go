@@ -31,7 +31,10 @@ import (
 	"github.com/cuppett/ack-service-operator/internal/lockfile"
 )
 
-const testRegion = "us-east-2"
+const (
+	testRegion    = "us-east-2"
+	testS3RoleARN = "arn:aws:iam::111122223333:role/ack-s3"
+)
 
 func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
 	lf, err := lockfile.Load()
@@ -50,7 +53,7 @@ func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
 			Region:          testRegion,
 			WatchNamespaces: []string{"app-a", "app-b"},
 			IAM: ackv1alpha1.IAMConfig{
-				RoleARN: "arn:aws:iam::111122223333:role/ack-s3",
+				RoleARN: testS3RoleARN,
 			},
 		},
 	}
@@ -73,7 +76,7 @@ func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
 	if bS3.ServiceAccount.Name == bSQS.ServiceAccount.Name {
 		t.Fatalf("S3 and SQS must not share a ServiceAccount (%s)", bS3.ServiceAccount.Name)
 	}
-	if bS3.ServiceAccount.Annotations["eks.amazonaws.com/role-arn"] != "arn:aws:iam::111122223333:role/ack-s3" {
+	if bS3.ServiceAccount.Annotations["eks.amazonaws.com/role-arn"] != testS3RoleARN {
 		t.Errorf("unexpected S3 role-arn: %v", bS3.ServiceAccount.Annotations)
 	}
 	if bS3.ServiceAccount.Annotations["eks.amazonaws.com/audience"] != DefaultAudience {
@@ -262,5 +265,40 @@ func TestForControllerHighAvailability(t *testing.T) {
 	if bHA.PodDisruptionBudget == nil || bHA.PodDisruptionBudget.Spec.MinAvailable == nil ||
 		bHA.PodDisruptionBudget.Spec.MinAvailable.IntVal != 1 {
 		t.Errorf("expected PodDisruptionBudget with minAvailable=1, got %+v", bHA.PodDisruptionBudget)
+	}
+}
+
+func TestConfigHashTriggersRolloutOnConfigChange(t *testing.T) {
+	lf, err := lockfile.Load()
+	if err != nil {
+		t.Fatalf("load lockfile: %v", err)
+	}
+	s3Entry, _ := lf.Lookup("s3")
+	baseCR := &ackv1alpha1.ACKServiceController{
+		Name: "s3",
+		Spec: ackv1alpha1.ACKServiceControllerSpec{
+			Service: "s3",
+			Mode:    ackv1alpha1.ActivationModeActive,
+			Region:  testRegion,
+			IAM:     ackv1alpha1.IAMConfig{RoleARN: testS3RoleARN},
+			Workload: &ackv1alpha1.WorkloadConfig{
+				LogLevel: ackv1alpha1.LogLevelInfo,
+			},
+		},
+	}
+
+	b1 := ForController(baseCR, s3Entry, "ack-system", 1)
+	b2 := ForController(baseCR, s3Entry, "ack-system", 1)
+	h1 := b1.Deployment.Spec.Template.Annotations[ConfigHashAnnotation]
+	h2 := b2.Deployment.Spec.Template.Annotations[ConfigHashAnnotation]
+	if h1 == "" || h1 != h2 {
+		t.Fatalf("expected deterministic non-empty config hash, got %q vs %q", h1, h2)
+	}
+
+	changedCR := baseCR.DeepCopy()
+	changedCR.Spec.Workload.LogLevel = ackv1alpha1.LogLevelDebug
+	h3 := ForController(changedCR, s3Entry, "ack-system", 1).Deployment.Spec.Template.Annotations[ConfigHashAnnotation]
+	if h3 == h1 {
+		t.Fatalf("expected config hash to change when logLevel changes (still %q)", h3)
 	}
 }

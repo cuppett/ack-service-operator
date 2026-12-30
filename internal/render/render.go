@@ -17,6 +17,8 @@ limitations under the License.
 package render
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"slices"
@@ -37,12 +39,13 @@ import (
 )
 
 const (
-	ManagedByValue   = "ack-service-operator"
-	ServiceLabel     = "ack.cuppett.dev/service"
-	InstanceLabel    = "ack.cuppett.dev/controller"
-	DefaultAudience  = "sts.amazonaws.com"
-	DefaultLogLevel  = "info"
-	DefaultFeatureGt = "ResourceAdoption=false,ReadOnlyResources=false"
+	ManagedByValue       = "ack-service-operator"
+	ServiceLabel         = "ack.cuppett.dev/service"
+	InstanceLabel        = "ack.cuppett.dev/controller"
+	ConfigHashAnnotation = "ack.cuppett.dev/config-hash"
+	DefaultAudience      = "sts.amazonaws.com"
+	DefaultLogLevel      = "info"
+	DefaultFeatureGt     = "ResourceAdoption=false,ReadOnlyResources=false"
 
 	ackSharedAPIGroup = "services.k8s.aws"
 	verbGet           = "get"
@@ -315,6 +318,7 @@ func ForController(
 					Labels: copyMap(labels),
 					Annotations: map[string]string{
 						"openshift.io/required-scc": "restricted-v2",
+						ConfigHashAnnotation:        configDataHash(cmData),
 					},
 				},
 				Spec: corev1.PodSpec{
@@ -529,6 +533,19 @@ func copyMap(in map[string]string) map[string]string {
 	out := make(map[string]string, len(in))
 	maps.Copy(out, in)
 	return out
+}
+
+func configDataHash(data map[string]string) string {
+	keys := make([]string, 0, len(data))
+	for k := range data {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	h := sha256.New()
+	for _, k := range keys {
+		_, _ = fmt.Fprintf(h, "%s=%s\n", k, data[k])
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 func deepCopyRules(rules []rbacv1.PolicyRule) []rbacv1.PolicyRule {
