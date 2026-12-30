@@ -39,19 +39,19 @@ spec:
 
 ## Namespace & Security Isolation
 
-- **Two-namespace split (enforced default):** The umbrella manager runs in **`ack-service-operator-system`** (`OwnNamespace` OLM OperatorGroup) and deploys all managed ACK service controllers into **`ack-system`** (`CONTROLLERS_NAMESPACE=ack-system`). Co-locating `OPERATOR_NAMESPACE` and `CONTROLLERS_NAMESPACE` is rejected at startup and during reconciliation, ensuring separate OpenShift SELinux MCS categories, UID ranges, and isolated leader-election Leases.
+- **Two-namespace split (enforced default):** The umbrella manager runs in **`ack-service-operator`** (`OwnNamespace` OLM OperatorGroup) and deploys all managed ACK service controllers into **`ack-system`** (`CONTROLLERS_NAMESPACE=ack-system`). Co-locating `OPERATOR_NAMESPACE` and `CONTROLLERS_NAMESPACE` is rejected at startup and during reconciliation, ensuring separate OpenShift SELinux MCS categories, UID ranges, and isolated leader-election Leases.
 - **Strict RBAC boundaries:**
-  - `ack-service-operator-system` (`CSV permissions`): leader-election `leases` and `events` only — the manager cannot even modify its own Deployment.
+  - `ack-service-operator` (`CSV permissions`): leader-election `leases` and `events` only — the manager cannot even modify its own Deployment.
   - `ack-system` (`config/rbac/controllers_namespace_rbac.yaml`): workload/SA/ConfigMap/Role writes confined strictly to `ack-system`.
   - Cluster-wide (`CSV clusterPermissions`): read-only `deployments: [list]` for the overlap guard, non-deleting CRD SSA, and the delegated `*.services.k8s.aws` union (zero `bind`, `escalate`, or `*`).
-- **Manager egress lock-down:** Apply `config/network-policy/manager-egress-policy.yaml` in `ack-service-operator-system` to restrict manager egress to Kubernetes API server + DNS only (zero internet/AWS egress).
+- **Manager egress lock-down:** Apply `config/network-policy/manager-egress-policy.yaml` in `ack-service-operator` to restrict manager egress to Kubernetes API server + DNS only (zero internet/AWS egress).
 
 ## Documentation & Agent Skills
 
 - **[`docs/INSTALL.md`](docs/INSTALL.md)** — quickstart for installing `ack-service-operator` from the GHCR catalog, creating per-service STS IAM roles, and registering single-replica or 2-replica HA controllers.
 - **[`docs/MIGRATION.md`](docs/MIGRATION.md)** — zero-downtime runbook for migrating standalone `ack-*-controller` installations onto `ack-service-operator` (and rollback).
 - **[`docs/RELEASE.md`](docs/RELEASE.md)** — weekly lockfile sync, container-arg drift gating, release notes generation, and GHCR/SLSA release publishing.
-- **[`docs/adr/`](docs/adr/README.md)** — Architecture Decision Records (`ADR-0001`–`ADR-0010`) capturing design invariants, security boundaries, and trade-offs.
+- **[`docs/adr/`](docs/adr/README.md)** — Architecture Decision Records (`ADR-0001`–`ADR-0011`) capturing design invariants, security boundaries, and trade-offs.
 - **Portable agent SOP skills (`skills/`):**
   - `skills/install-operator/SKILL.md` — install the operator and register a service controller on any OpenShift cluster.
   - `skills/migrate-service/SKILL.md` — portable SOP for migrating a live standalone ACK service controller.

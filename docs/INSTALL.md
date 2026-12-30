@@ -5,7 +5,7 @@ This guide installs `ack-service-operator` from the public GHCR File-Based Catal
 ## Architecture Summary
 
 - **Two-namespace isolation (`OwnNamespace`):**
-  - Manager runs in **`ack-service-operator-system`** with zero AWS credentials and zero cluster-wide workload write permissions.
+  - Manager runs in **`ack-service-operator`** with zero AWS credentials and zero cluster-wide workload write permissions.
   - Managed ACK service controllers run in **`ack-system`** under dedicated per-service `ServiceAccount`s (`ack-<service>-managed`) bound to distinct AWS IAM OIDC roles.
 - **On-demand activation:** All 73 pinned AWS services are embedded in the operator's lockfile; disabled services consume zero pods and install zero CRDs.
 - **High availability (optional):** Set `spec.workload.replicas: 2` with `spec.workload.leaderElection: Enabled` for active/standby leader election, AWS availability-zone + hostname `topologySpreadConstraints`, and a `PodDisruptionBudget` (`minAvailable: 1`).
@@ -14,7 +14,7 @@ This guide installs `ack-service-operator` from the public GHCR File-Based Catal
 
 ## Step 1: Install the Operator & Scoped `ack-system` RBAC
 
-Apply the self-contained release install manifest (creates the `CatalogSource` tracking `ghcr.io/cuppett/ack-service-operator-catalog:latest`, `ack-service-operator-system` namespace + `OwnNamespace` `OperatorGroup` + `Subscription` with `installPlanApproval: Manual`, and `ack-system` namespace + scoped controller-manager `Role`/`RoleBinding`):
+Apply the self-contained release install manifest (creates the `CatalogSource` tracking `ghcr.io/cuppett/ack-service-operator-catalog:latest`, `ack-service-operator` namespace + `OwnNamespace` `OperatorGroup` + `Subscription` with `installPlanApproval: Manual`, and `ack-system` namespace + scoped controller-manager `Role`/`RoleBinding`):
 
 ```bash
 export RELEASE_TAG="v0.1.8" # or latest tag from GitHub Releases
@@ -30,9 +30,9 @@ oc apply -f "https://raw.githubusercontent.com/cuppett/ack-service-operator/${RE
 Approve the pending `InstallPlan` once OLM resolves it:
 
 ```bash
-oc -n ack-service-operator-system get installplan
-oc -n ack-service-operator-system patch installplan <installplan-name> --type=merge -p '{"spec":{"approved":true}}'
-oc -n ack-service-operator-system rollout status deploy/ack-service-operator-controller-manager --timeout=120s
+oc -n ack-service-operator get installplan
+oc -n ack-service-operator patch installplan <installplan-name> --type=merge -p '{"spec":{"approved":true}}'
+oc -n ack-service-operator rollout status deploy/ack-service-operator-controller-manager --timeout=120s
 ```
 
 ---

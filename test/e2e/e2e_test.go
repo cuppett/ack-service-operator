@@ -34,7 +34,7 @@ import (
 )
 
 // namespace where the project is deployed in
-const namespace = "ack-service-operator-system"
+const namespace = "ack-service-operator"
 
 // serviceAccountName created for the project
 const serviceAccountName = "ack-service-operator-controller-manager"

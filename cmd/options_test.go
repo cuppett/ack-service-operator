@@ -24,11 +24,11 @@ import (
 
 func TestResolveNamespaceScope(t *testing.T) {
 	t.Run("defaults controllers namespace to ack-system", func(t *testing.T) {
-		scope, err := resolveNamespaceScope("ack-service-operator-system", "")
+		scope, err := resolveNamespaceScope("ack-service-operator", "")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if scope.OperatorNamespace != "ack-service-operator-system" || scope.ControllersNamespace != "ack-system" {
+		if scope.OperatorNamespace != "ack-service-operator" || scope.ControllersNamespace != "ack-system" {
 			t.Fatalf("unexpected scope: %+v", scope)
 		}
 	})

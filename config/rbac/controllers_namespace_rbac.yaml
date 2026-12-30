@@ -1,7 +1,7 @@
 # Namespace-scoped RBAC for managed ACK service controllers in ack-system.
-# Apply once when installing ack-service-operator in ack-service-operator-system (OwnNamespace mode).
-# This confines all Deployment, ServiceAccount, ConfigMap, Role, and RoleBinding writes
-# strictly to ack-system; the manager has zero workload write permissions in ack-service-operator-system
+# Apply once when installing ack-service-operator in ack-service-operator (OwnNamespace mode).
+# This Role + RoleBinding confines the manager's Deployment/SA/ConfigMap/Service/PDB/ServiceMonitor/Role write privileges
+# strictly to ack-system; the manager has zero workload write permissions in ack-service-operator
 # or any other namespace on the cluster.
 apiVersion: v1
 kind: Namespace
@@ -115,4 +115,4 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: ack-service-operator-controller-manager
-  namespace: ack-service-operator-system
+  namespace: ack-service-operator

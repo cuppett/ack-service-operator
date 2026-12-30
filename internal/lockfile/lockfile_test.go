@@ -201,7 +201,7 @@ func TestManagerRBACCoversAllServicesWithoutEscalation(t *testing.T) {
 		{"", rbacResSA, rbacVerbDelete},
 	} {
 		if opNSGranted[forbidden] {
-			t.Errorf("Operator-namespace Role must NOT grant %+v in ack-service-operator-system", forbidden)
+			t.Errorf("Operator-namespace Role must NOT grant %+v in ack-service-operator", forbidden)
 		}
 	}
 

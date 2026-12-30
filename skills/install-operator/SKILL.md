@@ -8,7 +8,7 @@ metadata:
 
 # Install & Register `ack-service-operator` SOP
 
-Install `ack-service-operator` in enforced two-namespace `OwnNamespace` mode (`ack-service-operator-system` + `ack-system`) from the GHCR File-Based Catalog and register one AWS service controller with a dedicated STS IAM role.
+Install `ack-service-operator` in enforced two-namespace `OwnNamespace` mode (`ack-service-operator` + `ack-system`) from the GHCR File-Based Catalog and register one AWS service controller with a dedicated STS IAM role.
 
 ## Inputs
 
@@ -44,24 +44,24 @@ oc --context "$KUBE_CONTEXT" apply -f "https://github.com/cuppett/ack-service-op
 oc --context "$KUBE_CONTEXT" apply -f "https://raw.githubusercontent.com/cuppett/ack-service-operator/${RELEASE_TAG}/config/network-policy/manager-egress-policy.yaml"
 ```
 
-**Success:** `CatalogSource`, `ack-service-operator-system` `OperatorGroup` + `Subscription`, `ack-system` `Role`/`RoleBinding`, and `NetworkPolicy` applied.
+**Success:** `CatalogSource`, `ack-service-operator` `OperatorGroup` + `Subscription`, `ack-system` `Role`/`RoleBinding`, and `NetworkPolicy` applied.
 
 ### Step 2 — Wait for and approve the Manual `InstallPlan`
 
 ```bash
 for i in $(seq 1 30); do
-  IP=$(oc --context "$KUBE_CONTEXT" -n ack-service-operator-system get installplan -o jsonpath='{.items[?(@.spec.approved==false)].metadata.name}' | awk '{print $1}')
+  IP=$(oc --context "$KUBE_CONTEXT" -n ack-service-operator get installplan -o jsonpath='{.items[?(@.spec.approved==false)].metadata.name}' | awk '{print $1}')
   if [ -n "$IP" ]; then
-    oc --context "$KUBE_CONTEXT" -n ack-service-operator-system patch installplan "$IP" --type=merge -p '{"spec":{"approved":true}}'
+    oc --context "$KUBE_CONTEXT" -n ack-service-operator patch installplan "$IP" --type=merge -p '{"spec":{"approved":true}}'
     break
   fi
   sleep 5
 done
-oc --context "$KUBE_CONTEXT" -n ack-service-operator-system rollout status deploy/ack-service-operator-controller-manager --timeout=180s
+oc --context "$KUBE_CONTEXT" -n ack-service-operator rollout status deploy/ack-service-operator-controller-manager --timeout=180s
 ```
 
 **Success:** `CSV` reaches `Succeeded` and manager Deployment is `1/1`.
-**On failure:** inspect `oc --context "$KUBE_CONTEXT" -n ack-service-operator-system get csv,installplan,pods` and manager logs.
+**On failure:** inspect `oc --context "$KUBE_CONTEXT" -n ack-service-operator get csv,installplan,pods` and manager logs.
 
 ### Step 3 — Register the `ACKServiceController`
 
@@ -103,7 +103,7 @@ oc --context "$KUBE_CONTEXT" -n ack-system logs "deployment/ack-${SVC}-managed" 
 ```
 
 **Expect:**
-- Manager running in `ack-service-operator-system`, service controller running in `ack-system` with zero `AccessDenied` or flag errors.
+- Manager running in `ack-service-operator`, service controller running in `ack-system` with zero `AccessDenied` or flag errors.
 - If `REPLICAS > 1`, `PodDisruptionBudget/ack-${SVC}-managed` exists with `MIN AVAILABLE=1` and pods spread across zones/hosts.
 - Tenant roles `ack-${SVC}-editor` and `ack-${SVC}-viewer` exist.
 
@@ -116,5 +116,5 @@ oc --context "$KUBE_CONTEXT" -n ack-system logs "deployment/ack-${SVC}-managed" 
 
 ## Blast Radius
 
-- Installs `CatalogSource/ack-service-operator-catalog` in `openshift-marketplace`, manager in `ack-service-operator-system`, and scoped RBAC + child controller in `ack-system`.
+- Installs `CatalogSource/ack-service-operator-catalog` in `openshift-marketplace`, manager in `ack-service-operator`, and scoped RBAC + child controller in `ack-system`.
 - Applies pinned CRDs for `$SVC` + shared ACK CRDs via Server-Side Apply with zero `ownerReferences` (deleting the `ACKServiceController` removes child pods/RBAC only and never deletes CRDs or AWS resources).

@@ -1,6 +1,6 @@
 # ADR-0002: Enforced two-namespace `OwnNamespace` isolation and zero-credential manager
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by [ADR-0011](0011-rename-manager-namespace-to-ack-service-operator.md) — default manager namespace renamed from `ack-service-operator-system` to `ack-service-operator`)
 - **Date:** 2026-12-30
 
 ## Context

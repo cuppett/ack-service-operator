@@ -80,9 +80,9 @@ func (r *ACKServiceControllerReconciler) targetNamespace() string {
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles;clusterrolebindings,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=operators.coreos.com,resources=subscriptions;installplans;clusterserviceversions,verbs=list;watch
 //
-// Operator-namespace RBAC (ack-service-operator-system — leader election & events ONLY; no Deployment/SA writes here):
-// +kubebuilder:rbac:namespace=ack-service-operator-system,groups="",resources=events,verbs=create;patch
-// +kubebuilder:rbac:namespace=ack-service-operator-system,groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
+// Operator-namespace RBAC (ack-service-operator — leader election & events ONLY; no Deployment/SA writes here):
+// +kubebuilder:rbac:namespace=ack-service-operator,groups="",resources=events,verbs=create;patch
+// +kubebuilder:rbac:namespace=ack-service-operator,groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile converges one ACKServiceController registration.
 func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {

@@ -135,7 +135,7 @@ def main():
         "- **Strict per-service IAM/STS isolation:** Each service controller runs in its own "
         "Deployment under a dedicated `ServiceAccount` bound to its own AWS IAM OIDC/STS role. "
         "The umbrella manager holds zero AWS credentials.\n"
-        "- **Two-namespace isolation:** The manager runs in `ack-service-operator-system` (`OwnNamespace`) "
+        "- **Two-namespace isolation:** The manager runs in `ack-service-operator` (`OwnNamespace`) "
         "and deploys managed controllers into `ack-system` with scoped RBAC and no cluster-wide workload writes.\n"
         "- **High availability:** Set `spec.workload.replicas: 2` with `spec.workload.leaderElection: Enabled` "
         "for active/standby leader election, automatic AWS availability-zone and hostname "
@@ -164,7 +164,7 @@ def main():
                 "containerImage": manager_img,
                 "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "description": "Manages independent upstream AWS Controllers for Kubernetes (ACK) service controllers with per-service STS IAM roles.",
-                "operatorframework.io/suggested-namespace": "ack-service-operator-system",
+                "operatorframework.io/suggested-namespace": "ack-service-operator",
                 "operators.operatorframework.io/builder": "ack-service-operator-hack",
                 "repository": REPO_URL,
                 "support": "Community",

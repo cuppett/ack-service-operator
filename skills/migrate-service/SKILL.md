@@ -27,9 +27,9 @@ Bind all values via environment variables (never hardcode cluster contexts, acco
 
 ## Preconditions
 
-1. Confirm `ack-service-operator` is Ready in `ack-service-operator-system` and scoped child RBAC exists in `ack-system`:
+1. Confirm `ack-service-operator` is Ready in `ack-service-operator` and scoped child RBAC exists in `ack-system`:
    ```bash
-   oc --context "$KUBE_CONTEXT" -n ack-service-operator-system get deploy ack-service-operator-controller-manager
+   oc --context "$KUBE_CONTEXT" -n ack-service-operator get deploy ack-service-operator-controller-manager
    oc --context "$KUBE_CONTEXT" -n ack-system get rolebinding ack-service-operator-controllers-manager
    ```
    **Expect:** manager `1/1`, RoleBinding exists. Stop if missing.

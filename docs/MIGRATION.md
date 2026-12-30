@@ -13,7 +13,7 @@ This runbook moves a live AWS service (for example `s3`, `sqs`, or `rds`) from a
 
 ## Prerequisites
 
-1. `ack-service-operator` installed in **`ack-service-operator-system`** (`OwnNamespace` OperatorGroup), with scoped child RBAC (`config/rbac/controllers_namespace_rbac.yaml`) applied in **`ack-system`**.
+1. `ack-service-operator` installed in **`ack-service-operator`** (`OwnNamespace` OperatorGroup), with scoped child RBAC (`config/rbac/controllers_namespace_rbac.yaml`) applied in **`ack-system`**.
 2. Freeze any GitOps reconciler (Argo CD / Flux) managing the legacy `Subscription` for the service being migrated so it does not recreate the standalone operator mid-handoff.
 3. Verify the target service is present in the installed operator's lockfile (73 services in `v0.1.8+`).
 

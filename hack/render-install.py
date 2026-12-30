@@ -22,12 +22,12 @@ def main():
     netpol = (ROOT / "config" / "network-policy" / "manager-egress-policy.yaml").read_text().strip()
 
     manifest = f"""# ACK Service Operator v{version} — OwnNamespace two-namespace install manifest
-# Manager namespace:     ack-service-operator-system (OwnNamespace OperatorGroup)
+# Manager namespace:     ack-service-operator (OwnNamespace OperatorGroup)
 # Controllers namespace: ack-system (scoped Role/RoleBinding only)
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: ack-service-operator-system
+  name: ack-service-operator
   labels:
     app.kubernetes.io/part-of: ack-service-operator
 ---
@@ -35,16 +35,16 @@ apiVersion: operators.coreos.com/v1
 kind: OperatorGroup
 metadata:
   name: ack-service-operator-own
-  namespace: ack-service-operator-system
+  namespace: ack-service-operator
 spec:
   targetNamespaces:
-    - ack-service-operator-system
+    - ack-service-operator
 ---
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
   name: ack-service-operator-catalog
-  namespace: ack-service-operator-system
+  namespace: ack-service-operator
   annotations:
     openshift.io/required-scc: restricted-v2
 spec:
@@ -59,13 +59,13 @@ apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
   name: ack-service-operator
-  namespace: ack-service-operator-system
+  namespace: ack-service-operator
 spec:
   channel: alpha
   installPlanApproval: Manual
   name: ack-service-operator
   source: ack-service-operator-catalog
-  sourceNamespace: ack-service-operator-system
+  sourceNamespace: ack-service-operator
   startingCSV: ack-service-operator.v{version}
 ---
 {ctrl_rbac}
