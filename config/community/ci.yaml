@@ -1,0 +1,9 @@
+# Community Operators catalog configuration template for
+# redhat-openshift-ecosystem/community-operators-prod/operators/ack-service-operator/ci.yaml
+#
+# Uses semver-mode (matching all 73 existing ack-*-controller packages) so
+# catalog upgrade edges derive automatically from semantic version ordering.
+updateGraph: semver-mode
+addReviewers: true
+reviewers:
+  - cuppett

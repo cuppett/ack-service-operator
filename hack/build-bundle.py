@@ -121,6 +121,37 @@ def main():
         "control-plane": "controller-manager",
         "app.kubernetes.io/name": pkg,
     }
+    svc_count = len(lock["services"])
+    csv_description = (
+        "## About AWS Controllers for Kubernetes (ACK) Service Operator\n\n"
+        f"The ACK Service Operator consolidates all {svc_count} upstream "
+        "[AWS Controllers for Kubernetes (ACK)](https://aws-controllers-k8s.github.io/community/) "
+        "service controllers into a single OpenShift/Kubernetes operator package. "
+        "Applications continue to use standard `*.services.k8s.aws` Custom Resources unchanged while "
+        "cluster administrators manage a single operator subscription.\n\n"
+        "## Features and Usage\n\n"
+        "- **Per-service opt-in:** Enable only the AWS services you need via cluster-scoped "
+        "`ACKServiceController` (`acksvc`) resources. Disabled services consume zero pods.\n"
+        "- **Strict per-service IAM/STS isolation:** Each service controller runs in its own "
+        "Deployment under a dedicated `ServiceAccount` bound to its own AWS IAM OIDC/STS role. "
+        "The umbrella manager holds zero AWS credentials.\n"
+        "- **Two-namespace isolation:** The manager runs in `ack-service-operator-system` (`OwnNamespace`) "
+        "and deploys managed controllers into `ack-system` with scoped RBAC and no cluster-wide workload writes.\n"
+        "- **High availability:** Set `spec.workload.replicas: 2` with `spec.workload.leaderElection: Enabled` "
+        "for active/standby leader election, automatic AWS availability-zone and hostname "
+        "`topologySpreadConstraints`, and a `PodDisruptionBudget` (`minAvailable: 1`).\n"
+        "- **Zero-downtime migration safety:** Built-in overlap detection holds new controllers at zero replicas "
+        "while a standalone `ack-<service>-controller` is present; CRDs are applied via Server-Side Apply and "
+        "never deleted on disable or uninstall.\n\n"
+        "## Prerequisites\n\n"
+        "1. Apply the `ack-system` namespace and scoped controller-manager RBAC from "
+        "`config/rbac/controllers_namespace_rbac.yaml` (included in the release install manifest).\n"
+        "2. Create an AWS IAM role per service with an OIDC trust policy bound to "
+        "`system:serviceaccount:ack-system:ack-<service>-managed` and audience `sts.amazonaws.com`.\n"
+        f"3. See the [Installation Guide]({REPO_URL}/blob/main/docs/INSTALL.md) and "
+        f"[Migration Runbook]({REPO_URL}/blob/main/docs/MIGRATION.md) for complete setup steps.\n"
+    )
+
     csv = {
         "apiVersion": "operators.coreos.com/v1alpha1",
         "kind": "ClusterServiceVersion",
@@ -134,6 +165,7 @@ def main():
                 "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "description": "Manages independent upstream AWS Controllers for Kubernetes (ACK) service controllers with per-service STS IAM roles.",
                 "operatorframework.io/suggested-namespace": "ack-service-operator-system",
+                "operators.operatorframework.io/builder": "ack-service-operator-hack",
                 "repository": REPO_URL,
                 "support": "Community",
             },
@@ -141,7 +173,7 @@ def main():
         "spec": {
             "version": version,
             "displayName": "ACK Service Operator",
-            "description": "Manages independent upstream AWS Controllers for Kubernetes (ACK) service controllers in ack-system from a hardened manager in ack-service-operator-system.",
+            "description": csv_description,
             "icon": [
                 {
                     "base64data": icon_b64,
@@ -151,6 +183,8 @@ def main():
             "keywords": ["aws", "ack", "cloud", "sts", "irsa"],
             "links": [
                 {"name": "Repository", "url": REPO_URL},
+                {"name": "Installation Guide", "url": f"{REPO_URL}/blob/main/docs/INSTALL.md"},
+                {"name": "Migration Runbook", "url": f"{REPO_URL}/blob/main/docs/MIGRATION.md"},
                 {"name": "AWS Controllers for Kubernetes", "url": "https://aws-controllers-k8s.github.io/community/"},
             ],
             "maintainers": [
@@ -258,6 +292,61 @@ def main():
                         "kind": "ACKServiceController",
                         "displayName": "ACK Service Controller",
                         "description": "Registers and manages an independent upstream ACK service controller.",
+                        "specDescriptors": [
+                            {
+                                "path": "service",
+                                "displayName": "AWS Service",
+                                "description": "Short ACK service name from the pinned lockfile (e.g. s3, sqs, rds).",
+                                "x-descriptors": ["urn:alm:descriptor:com.tectonic.ui:text"],
+                            },
+                            {
+                                "path": "mode",
+                                "displayName": "Activation Mode",
+                                "description": "Staged holds the controller at 0 replicas; Active runs once overlap checks pass.",
+                                "x-descriptors": [
+                                    "urn:alm:descriptor:com.tectonic.ui:select:Staged",
+                                    "urn:alm:descriptor:com.tectonic.ui:select:Active",
+                                ],
+                            },
+                            {
+                                "path": "region",
+                                "displayName": "AWS Region",
+                                "description": "AWS region passed to the child ACK controller.",
+                                "x-descriptors": ["urn:alm:descriptor:com.tectonic.ui:text"],
+                            },
+                            {
+                                "path": "iam.roleARN",
+                                "displayName": "IAM Role ARN",
+                                "description": "Dedicated AWS IAM role ARN assumed via STS Web Identity.",
+                                "x-descriptors": ["urn:alm:descriptor:com.tectonic.ui:text"],
+                            },
+                            {
+                                "path": "workload.replicas",
+                                "displayName": "Replicas",
+                                "description": "Number of controller replicas (1-3; requires leaderElection: Enabled when > 1).",
+                                "x-descriptors": ["urn:alm:descriptor:com.tectonic.ui:podCount"],
+                            },
+                        ],
+                        "statusDescriptors": [
+                            {
+                                "path": "conditions",
+                                "displayName": "Conditions",
+                                "description": "Current lifecycle and overlap-guard conditions.",
+                                "x-descriptors": ["urn:alm:descriptor:io.kubernetes.conditions"],
+                            },
+                            {
+                                "path": "resolvedVersion",
+                                "displayName": "Resolved Version",
+                                "description": "Pinned upstream ACK controller version from the lockfile.",
+                                "x-descriptors": ["urn:alm:descriptor:com.tectonic.ui:text"],
+                            },
+                            {
+                                "path": "serviceAccountName",
+                                "displayName": "Service Account",
+                                "description": "Dedicated ServiceAccount name in ack-system.",
+                                "x-descriptors": ["urn:alm:descriptor:com.tectonic.ui:text"],
+                            },
+                        ],
                     }
                 ]
             },
@@ -276,16 +365,22 @@ def main():
         "operators.operatorframework.io.bundle.package.v1": pkg,
         "operators.operatorframework.io.bundle.channels.v1": "alpha",
         "operators.operatorframework.io.bundle.channel.default.v1": "alpha",
+        "com.redhat.openshift.versions": "v4.18",
     }
     (out / "metadata" / "annotations.yaml").write_text(json.dumps({"annotations": annotations}, indent=2) + "\n")
 
+    arch_labels = {
+        "operatorframework.io/arch.amd64": "supported",
+        "operatorframework.io/arch.arm64": "supported",
+        "operatorframework.io/os.linux": "supported",
+    }
     oci_labels = {
         "org.opencontainers.image.source": REPO_URL,
         "org.opencontainers.image.title": f"{pkg}-bundle",
         "org.opencontainers.image.version": f"v{version}",
         "org.opencontainers.image.description": "OLM registry+v1 bundle for ack-service-operator",
     }
-    all_labels = {**annotations, **oci_labels}
+    all_labels = {**annotations, **arch_labels, **oci_labels}
     containerfile = (
         "FROM scratch\n"
         + "".join(f'LABEL {k}="{v}"\n' for k, v in all_labels.items())

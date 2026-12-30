@@ -129,6 +129,7 @@ jobs:
           else
             python3 hack/build-bundle.py "$VERSION" "$MANAGER_REF" dist/bundle
           fi
+          python3 hack/validate-bundle.py dist/bundle
 
       - name: Build and push registry+v1 OLM bundle image
         id: build-bundle
