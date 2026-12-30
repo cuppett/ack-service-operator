@@ -10,7 +10,7 @@ metadata:
     app.kubernetes.io/managed-by: kustomize
     ack.cuppett.dev/persona: service-provider
   name: ack-service-provider-diagnostics
-  namespace: system
+  namespace: ack-system
 rules:
 - apiGroups:
   - apps

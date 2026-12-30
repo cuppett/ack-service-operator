@@ -63,7 +63,7 @@ func (r *ACKServiceControllerReconciler) targetNamespace() string {
 	if r.ControllersNamespace != "" {
 		return r.ControllersNamespace
 	}
-	return r.OperatorNamespace
+	return "ack-system"
 }
 
 // Cluster-scoped RBAC (minimum required; no workload writes cluster-wide, no bind/escalate, no CRD delete):
@@ -76,12 +76,9 @@ func (r *ACKServiceControllerReconciler) targetNamespace() string {
 // +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles;clusterrolebindings,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=operators.coreos.com,resources=subscriptions;installplans;clusterserviceversions,verbs=list;watch
 //
-// Namespace-scoped RBAC (confined to the operator/controllers namespace only):
-// +kubebuilder:rbac:namespace=system,groups="",resources=serviceaccounts;configmaps,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:namespace=system,groups="",resources=events,verbs=create;patch
-// +kubebuilder:rbac:namespace=system,groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:namespace=system,groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:namespace=system,groups=rbac.authorization.k8s.io,resources=roles;rolebindings,verbs=get;list;watch;create;update;patch;delete
+// Operator-namespace RBAC (ack-operator-system — leader election & events ONLY; no Deployment/SA writes here):
+// +kubebuilder:rbac:namespace=ack-operator-system,groups="",resources=events,verbs=create;patch
+// +kubebuilder:rbac:namespace=ack-operator-system,groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile converges one ACKServiceController registration.
 func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -94,6 +91,9 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 
 	if r.targetNamespace() == "" {
 		return ctrl.Result{}, fmt.Errorf("controllers namespace is not configured")
+	}
+	if r.OperatorNamespace != "" && r.OperatorNamespace == r.targetNamespace() {
+		return ctrl.Result{}, fmt.Errorf("operator namespace %q and controllers namespace %q must be distinct", r.OperatorNamespace, r.targetNamespace())
 	}
 
 	if !cr.DeletionTimestamp.IsZero() {

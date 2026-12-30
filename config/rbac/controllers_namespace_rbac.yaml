@@ -1,0 +1,93 @@
+# Namespace-scoped RBAC for managed ACK service controllers in ack-system.
+# Apply once when installing ack-service-operator in ack-operator-system (OwnNamespace mode).
+# This confines all Deployment, ServiceAccount, ConfigMap, Role, and RoleBinding writes
+# strictly to ack-system; the manager has zero workload write permissions in ack-operator-system
+# or any other namespace on the cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ack-system
+  labels:
+    app.kubernetes.io/part-of: ack-service-operator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ack-service-operator-controllers-manager
+  namespace: ack-system
+  labels:
+    app.kubernetes.io/name: ack-service-operator
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  - serviceaccounts
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - rolebindings
+  - roles
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ack-service-operator-controllers-manager
+  namespace: ack-system
+  labels:
+    app.kubernetes.io/name: ack-service-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ack-service-operator-controllers-manager
+subjects:
+- kind: ServiceAccount
+  name: ack-service-operator-controller-manager
+  namespace: ack-operator-system

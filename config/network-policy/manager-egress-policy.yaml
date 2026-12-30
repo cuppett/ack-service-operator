@@ -5,7 +5,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: ack-service-operator-manager-egress
-  namespace: system
+  namespace: ack-operator-system
   labels:
     app.kubernetes.io/name: ack-service-operator
 spec:

@@ -39,9 +39,12 @@ spec:
 
 ## Namespace & Security Isolation
 
-- **Namespace-scoped workload writes:** The manager’s write permissions on `deployments`, `serviceaccounts`, `configmaps`, `roles`, `rolebindings`, `leases`, and `events` are confined to a namespace-scoped `Role` (`spec.install.spec.permissions` in the OLM CSV). Its `ClusterRole` holds only read-only `deployments: [list]` for the legacy overlap guard, non-deleting CRD SSA, and the delegated `*.services.k8s.aws` union (zero `bind`, `escalate`, or `*`).
-- **Optional two-namespace split (`--controllers-namespace` / `CONTROLLERS_NAMESPACE`):** Run the manager in `ack-operator-system` (holding its own leader-election Lease and OpenShift SELinux MCS category) and deploy all child ACK controllers into `ack-system` by setting `CONTROLLERS_NAMESPACE=ack-system` and creating a `RoleBinding` in `ack-system` granting the manager ServiceAccount the namespace `Role`.
-- **Manager egress lock-down:** Apply `config/network-policy/manager-egress-policy.yaml` to restrict the manager pod to Kubernetes API server + DNS egress only (zero internet/AWS egress).
+- **Two-namespace split (enforced default):** The umbrella manager runs in **`ack-operator-system`** (`OwnNamespace` OLM OperatorGroup) and deploys all managed ACK service controllers into **`ack-system`** (`CONTROLLERS_NAMESPACE=ack-system`). Co-locating `OPERATOR_NAMESPACE` and `CONTROLLERS_NAMESPACE` is rejected at startup and during reconciliation, ensuring separate OpenShift SELinux MCS categories, UID ranges, and isolated leader-election Leases.
+- **Strict RBAC boundaries:**
+  - `ack-operator-system` (`CSV permissions`): leader-election `leases` and `events` only — the manager cannot even modify its own Deployment.
+  - `ack-system` (`config/rbac/controllers_namespace_rbac.yaml`): workload/SA/ConfigMap/Role writes confined strictly to `ack-system`.
+  - Cluster-wide (`CSV clusterPermissions`): read-only `deployments: [list]` for the overlap guard, non-deleting CRD SSA, and the delegated `*.services.k8s.aws` union (zero `bind`, `escalate`, or `*`).
+- **Manager egress lock-down:** Apply `config/network-policy/manager-egress-policy.yaml` in `ack-operator-system` to restrict manager egress to Kubernetes API server + DNS only (zero internet/AWS egress).
 
 ## Development
 

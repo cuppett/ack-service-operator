@@ -156,7 +156,48 @@ func TestManagerRBACCoversAllServicesWithoutEscalation(t *testing.T) {
 	}
 
 	clusterGranted := collect("ClusterRole", clusterRules)
-	nsGranted := collect("Role", nsRules)
+	opNSGranted := collect("OperatorNamespaceRole", nsRules)
+
+	// Operator-namespace Role must ONLY hold leader-election leases and events (no Deployment/SA writes).
+	for _, forbidden := range []perm{
+		{"apps", "deployments", "create"},
+		{"apps", "deployments", "update"},
+		{"apps", "deployments", "patch"},
+		{"apps", "deployments", "delete"},
+		{"", "serviceaccounts", "create"},
+		{"", "serviceaccounts", "delete"},
+	} {
+		if opNSGranted[forbidden] {
+			t.Errorf("Operator-namespace Role must NOT grant %+v in ack-operator-system", forbidden)
+		}
+	}
+
+	// Parse controllers-namespace Role (ack-system) and verify it covers all service NamespaceRules.
+	ctrlRBACRaw, err := os.ReadFile(filepath.Join("..", "..", "config", "rbac", "controllers_namespace_rbac.yaml"))
+	if err != nil {
+		t.Fatalf("read config/rbac/controllers_namespace_rbac.yaml: %v", err)
+	}
+	var ctrlNSRules []rbacv1.PolicyRule
+	for _, doc := range strings.Split(string(ctrlRBACRaw), "\n---") {
+		doc = strings.TrimSpace(doc)
+		if doc == "" {
+			continue
+		}
+		var hdr struct {
+			Kind string `json:"kind"`
+		}
+		if err := yaml.Unmarshal([]byte(doc), &hdr); err != nil {
+			t.Fatalf("parse controllers_namespace_rbac.yaml header: %v", err)
+		}
+		if hdr.Kind == "Role" {
+			var role rbacv1.Role
+			if err := yaml.Unmarshal([]byte(doc), &role); err != nil {
+				t.Fatalf("parse controllers Role: %v", err)
+			}
+			ctrlNSRules = append(ctrlNSRules, role.Rules...)
+		}
+	}
+	nsGranted := collect("ControllersNamespaceRole", ctrlNSRules)
 
 	// Enforce that cluster-wide ClusterRole NEVER holds write verbs on workload/namespace-scoped resources.
 	for _, forbidden := range []perm{

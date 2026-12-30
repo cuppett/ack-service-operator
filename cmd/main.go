@@ -51,6 +51,8 @@ import (
 	// +kubebuilder:scaffold:imports
 )
 
+const defaultControllersNamespace = "ack-system"
+
 var (
 	scheme   = runtime.NewScheme()
 	setupLog = ctrl.Log.WithName("setup")
@@ -99,7 +101,7 @@ func main() {
 	flag.StringVar(&operatorNamespace, "operator-namespace", os.Getenv("OPERATOR_NAMESPACE"),
 		"Namespace where the umbrella manager runs and holds its leader-election lease (or set OPERATOR_NAMESPACE via Downward API).")
 	flag.StringVar(&controllersNamespace, "controllers-namespace", os.Getenv("CONTROLLERS_NAMESPACE"),
-		"Namespace where managed child ACK service controllers are deployed (defaults to --operator-namespace).")
+		"Namespace where managed child ACK service controllers are deployed (defaults to ack-system; must differ from --operator-namespace).")
 
 	opts := zap.Options{
 		Development: true,
@@ -114,7 +116,12 @@ func main() {
 		os.Exit(1)
 	}
 	if controllersNamespace == "" {
-		controllersNamespace = operatorNamespace
+		controllersNamespace = defaultControllersNamespace
+	}
+	if controllersNamespace == operatorNamespace {
+		setupLog.Error(nil, "operator-namespace and controllers-namespace must be distinct to isolate manager and child controllers",
+			"operatorNamespace", operatorNamespace, "controllersNamespace", controllersNamespace)
+		os.Exit(1)
 	}
 
 	lf, err := lockfile.Load()

@@ -105,17 +105,17 @@ def main():
                 "capabilities": "Basic Install",
                 "categories": "Cloud Provider",
                 "containerImage": manager_img,
-                "operatorframework.io/suggested-namespace": "ack-system",
+                "operatorframework.io/suggested-namespace": "ack-operator-system",
             },
         },
         "spec": {
             "version": version,
             "displayName": "ACK Service Operator",
-            "description": "Manages independent upstream AWS Controllers for Kubernetes (ACK) service controllers with per-service STS IAM roles and SSA CRD lifecycle management.",
+            "description": "Manages independent upstream AWS Controllers for Kubernetes (ACK) service controllers in ack-system from a hardened manager in ack-operator-system.",
             "maturity": "alpha",
             "provider": {"name": "Community"},
             "installModes": [
-                {"type": "OwnNamespace", "supported": False},
+                {"type": "OwnNamespace", "supported": True},
                 {"type": "SingleNamespace", "supported": False},
                 {"type": "MultiNamespace", "supported": False},
                 {"type": "AllNamespaces", "supported": True},
@@ -169,7 +169,11 @@ def main():
                                                         "valueFrom": {
                                                             "fieldRef": {"fieldPath": "metadata.namespace"}
                                                         },
-                                                    }
+                                                    },
+                                                    {
+                                                        "name": "CONTROLLERS_NAMESPACE",
+                                                        "value": "ack-system",
+                                                    },
                                                 ],
                                                 "ports": [
                                                     {"name": "health", "containerPort": 8081, "protocol": "TCP"},
