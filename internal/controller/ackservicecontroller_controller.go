@@ -199,7 +199,8 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 
 	// 3. Reconcile child ServiceAccount, ConfigMap, RBAC, and Deployment.
 	if err := r.reconcileChildObjects(ctx, &cr, entry, desiredReplicas); err != nil {
-		setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionFalse, "ReconcileFailed", err.Error())
+		reason, msg := classifyReconcileError(err, r.targetNamespace())
+		setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionFalse, reason, msg)
 		_ = r.Status().Update(ctx, &cr)
 		return ctrl.Result{}, err
 	}
@@ -439,6 +440,22 @@ func desiredActiveReplicas(cr *ackv1alpha1.ACKServiceController) int32 {
 		return cr.Spec.Workload.Replicas
 	}
 	return 1
+}
+
+func classifyReconcileError(err error, targetNS string) (string, string) {
+	if apierrors.IsForbidden(err) {
+		return "ControllersNamespaceRBACMissing", fmt.Sprintf(
+			"manager lacks scoped RBAC in namespace %q; apply config/rbac/controllers_namespace_rbac.yaml (see docs/INSTALL.md): %v",
+			targetNS, err,
+		)
+	}
+	if apierrors.IsNotFound(err) && strings.Contains(err.Error(), fmt.Sprintf("namespaces %q not found", targetNS)) {
+		return "ControllersNamespaceMissing", fmt.Sprintf(
+			"controllers namespace %q does not exist; apply config/rbac/controllers_namespace_rbac.yaml (see docs/INSTALL.md): %v",
+			targetNS, err,
+		)
+	}
+	return "ReconcileFailed", err.Error()
 }
 
 // reconcileDelete removes only umbrella-managed child workloads and RBAC.
