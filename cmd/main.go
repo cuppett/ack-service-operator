@@ -25,16 +25,11 @@ import (
 	// to ensure that exec-entrypoint and run can make use of them.
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 
-	appsv1 "k8s.io/api/apps/v1"
-	corev1 "k8s.io/api/core/v1"
-	rbacv1 "k8s.io/api/rbac/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
-	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
@@ -47,7 +42,6 @@ import (
 	"github.com/cuppett/ack-service-operator/internal/crds"
 	"github.com/cuppett/ack-service-operator/internal/lockfile"
 	"github.com/cuppett/ack-service-operator/internal/overlap"
-	"github.com/cuppett/ack-service-operator/internal/render"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -164,12 +158,7 @@ func main() {
 		metricsServerOptions.KeyName = metricsCertKey
 	}
 
-	managedSelector := labels.SelectorFromSet(labels.Set{
-		overlap.ManagedByLabel: render.ManagedByValue,
-	})
-	nsScope := map[string]cache.Config{
-		controllersNamespace: {},
-	}
+	cacheOpts, clientCacheOpts := controller.BuildCacheOptions(controllersNamespace)
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme:                  scheme,
@@ -179,25 +168,9 @@ func main() {
 		LeaderElection:          enableLeaderElection,
 		LeaderElectionID:        "aa2e9344.cuppett.dev",
 		LeaderElectionNamespace: operatorNamespace,
-		Cache: cache.Options{
-			ByObject: map[client.Object]cache.ByObject{
-				&appsv1.Deployment{}:         {Namespaces: nsScope},
-				&corev1.ServiceAccount{}:     {Namespaces: nsScope},
-				&corev1.ConfigMap{}:          {Namespaces: nsScope},
-				&corev1.Pod{}:                {Namespaces: nsScope},
-				&rbacv1.Role{}:               {Namespaces: nsScope},
-				&rbacv1.RoleBinding{}:        {Namespaces: nsScope},
-				&rbacv1.ClusterRole{}:        {Label: managedSelector},
-				&rbacv1.ClusterRoleBinding{}: {Label: managedSelector},
-			},
-		},
+		Cache:                   cacheOpts,
 		Client: client.Options{
-			Cache: &client.CacheOptions{
-				// Never spin up a cluster-wide informer caching all OpenShift CRDs.
-				DisableFor: []client.Object{
-					&apiextensionsv1.CustomResourceDefinition{},
-				},
-			},
+			Cache: clientCacheOpts,
 		},
 	})
 	if err != nil {
