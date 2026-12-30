@@ -237,6 +237,17 @@ spec:
                 - message: iam.staticSecret is required when iam.authType is StaticSecret
                   rule: '!has(self.authType) || self.authType != ''StaticSecret''
                     || has(self.staticSecret)'
+              imageOverride:
+                description: |-
+                  imageOverride pins this service controller to an explicit container image (tag or digest),
+                  overriding the operator's embedded lockfile image so an administrator can hold or roll back
+                  a single service without blocking upgrades for other services.
+                maxLength: 512
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: imageOverride must not contain whitespace
+                  rule: '!self.matches(''.*\\s.*'')'
               mode:
                 default: Staged
                 description: |-

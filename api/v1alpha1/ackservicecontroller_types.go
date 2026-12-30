@@ -89,6 +89,7 @@ const (
 	ConditionOverlapClear        = "OverlapClear"
 	ConditionCRDsSynced          = "CRDsSynced"
 	ConditionDeploymentAvailable = "DeploymentAvailable"
+	ConditionImageOverridden     = "ImageOverridden"
 )
 
 // IAMAuthType selects how the managed ACK service controller authenticates to AWS.
@@ -475,6 +476,15 @@ type ACKServiceControllerSpec struct {
 	// workload holds optional scheduling, resource, and ACK controller runtime settings.
 	// +optional
 	Workload *WorkloadConfig `json:"workload,omitempty"`
+
+	// imageOverride pins this service controller to an explicit container image (tag or digest),
+	// overriding the operator's embedded lockfile image so an administrator can hold or roll back
+	// a single service without blocking upgrades for other services.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
+	// +kubebuilder:validation:XValidation:rule="!self.matches('.*\\\\s.*')",message="imageOverride must not contain whitespace"
+	ImageOverride string `json:"imageOverride,omitempty"`
 }
 
 // ACKServiceControllerStatus defines the observed state of ACKServiceController.

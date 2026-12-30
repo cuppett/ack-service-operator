@@ -421,6 +421,11 @@ func ForControllerWithOptions(
 		affinity = workload.Affinity.DeepCopy()
 	}
 
+	effectiveImage := entry.Image
+	if cr.Spec.ImageOverride != "" {
+		effectiveImage = cr.Spec.ImageOverride
+	}
+
 	dep := &appsv1.Deployment{
 		Name:      baseName,
 		Namespace: namespace,
@@ -453,7 +458,7 @@ func ForControllerWithOptions(
 					Containers: append([]corev1.Container{
 						{
 							Name:    "controller",
-							Image:   entry.Image,
+							Image:   effectiveImage,
 							Command: []string{"./bin/controller"},
 							Args: []string{
 								"--aws-region", "$(AWS_REGION)",

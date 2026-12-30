@@ -126,7 +126,15 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 
 	cr.Status.ObservedGeneration = cr.Generation
 	cr.Status.ResolvedVersion = entry.Version
-	cr.Status.ResolvedImage = entry.Image
+	if cr.Spec.ImageOverride != "" {
+		cr.Status.ResolvedImage = cr.Spec.ImageOverride
+		setCondition(&cr, ackv1alpha1.ConditionImageOverridden, metav1.ConditionTrue, "CustomImagePinned",
+			fmt.Sprintf("using spec.imageOverride %q instead of lockfile image %q", cr.Spec.ImageOverride, entry.Image))
+	} else {
+		cr.Status.ResolvedImage = entry.Image
+		setCondition(&cr, ackv1alpha1.ConditionImageOverridden, metav1.ConditionFalse, "LockfilePinned",
+			fmt.Sprintf("using operator lockfile image (%s)", entry.Version))
+	}
 	cr.Status.ServiceAccountName = render.ResourceName(cr.Spec.Service)
 
 	mode := cr.Spec.Mode

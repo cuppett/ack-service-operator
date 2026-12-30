@@ -549,3 +549,26 @@ func TestIAMAuthModes(t *testing.T) {
 		t.Errorf("unexpected StaticSecret rendering: env=%+v vols=%+v", staticEnv, bStatic.Deployment.Spec.Template.Spec.Volumes)
 	}
 }
+
+func TestImageOverrideReplacesLockfileImage(t *testing.T) {
+	lf, err := lockfile.Load()
+	if err != nil {
+		t.Fatalf("load lockfile: %v", err)
+	}
+	rdsEntry, _ := lf.Lookup("rds")
+	const customImg = "public.ecr.aws/aws-controllers-k8s/rds-controller:1.15.1"
+	cr := &ackv1alpha1.ACKServiceController{
+		Name: "rds",
+		Spec: ackv1alpha1.ACKServiceControllerSpec{
+			Service:       "rds",
+			Mode:          ackv1alpha1.ActivationModeActive,
+			Region:        testRegion,
+			IAM:           ackv1alpha1.IAMConfig{RoleARN: testS3RoleARN},
+			ImageOverride: customImg,
+		},
+	}
+	b := ForController(cr, rdsEntry, "ack-system", 1)
+	if got := b.Deployment.Spec.Template.Spec.Containers[0].Image; got != customImg {
+		t.Fatalf("expected override image %q, got %q", customImg, got)
+	}
+}
