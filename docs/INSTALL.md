@@ -134,13 +134,51 @@ spec:
 
 ```bash
 oc get acksvc
-oc -n ack-system get deploy,pods,pdb -l app.kubernetes.io/part-of=ack-service-operator
+oc -n ack-system get deploy,pods,svc,pdb -l app.kubernetes.io/part-of=ack-service-operator
 oc -n ack-system logs deploy/ack-s3-managed --tail=20
 ```
 
 Expected:
 - `oc get acksvc` shows `READY=True`, `REASON=Active`, and the pinned `VERSION`.
+- ClusterIP metrics service `ack-<service>-managed-metrics` (`:8080/metrics`) is created automatically. Enable `spec.workload.metrics.serviceMonitor: Enabled` to also create a Prometheus `ServiceMonitor` (`monitoring.coreos.com/v1`, gracefully skipped on clusters without Prometheus Operator).
 - Dynamic opt-in tenant roles `ClusterRole/ack-<service>-editor` and `ClusterRole/ack-<service>-viewer` are created automatically for binding to application namespaces via `RoleBinding`.
+
+---
+
+## Enterprise & Non-AWS Configuration Options
+
+### Multi-Account & Multi-Region via CARM (`IAMRoleSelector`)
+
+Because ACK CRDs are cluster-scoped, `ack-service-operator` runs one managed controller Deployment per service (`ack-<service>-managed`). To manage AWS resources across **multiple AWS accounts and regions** from that controller, enable upstream ACK Cross-Account Resource Management (CARM):
+
+```yaml
+spec:
+  workload:
+    carm: Enabled
+```
+
+Then grant the controller's base IAM role `sts:AssumeRole` on target-account IAM roles and create cluster-scoped `IAMRoleSelector` (`services.k8s.aws/v1alpha1`) objects mapping tenant namespaces to target account roles (reserved for the `ack-service-provider` persona; excluded from tenant roles).
+
+### Proxy & Corporate / OpenShift Trusted CA Bundles
+
+- **Proxy:** `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` set on the manager Deployment (including OpenShift OLM Subscription proxy injection) are inherited by all child controllers automatically. Override per service under `spec.workload.proxy`.
+- **Trusted CA (`AWS_CA_BUNDLE`):** Set `spec.workload.trustedCABundle.injectOpenShiftTrustedCA: Enabled` (creates an OpenShift CNO-injected CA ConfigMap in `ack-system`) or reference a pre-existing ConfigMap via `spec.workload.trustedCABundle.configMapName`.
+
+### Infra-Node Scheduling, Concurrency, & Per-Service Version Pinning
+
+- **Scheduling & tuning (`spec.workload`):** `nodeSelector`, `tolerations`, `affinity`, `priorityClassName`, `resources`, `podAnnotations`, `podLabels`, and `maxConcurrentSyncs` (`1`–`32`, default `1`). Any config change automatically rolls child pods via `ack.cuppett.dev/config-hash`.
+- **Per-service version hold / rollback:** Set `spec.imageOverride` (tag or `@sha256:` digest) to pin or roll back a single service controller without holding back umbrella upgrades for the other 72 services (surfaced via `ImageOverridden=True` in `.status.conditions`).
+
+### Vanilla Kubernetes, KIND, SPIFFE/SPIRE, IAM Roles Anywhere, & Static Credentials
+
+`spec.iam.authType` supports four authentication modes (the umbrella manager never holds, mints, or reads AWS credentials):
+
+| `spec.iam.authType` | Mechanism | Target Environments |
+|---|---|---|
+| `WebIdentity` *(default)* | Direct Kubernetes `ServiceAccountToken` volume projection (`sts.amazonaws.com`, zero Pod Identity webhook dependency) | OpenShift, ROSA, EKS, KIND, vanilla K8s, GKE/AKS with OIDC |
+| `SPIFFE` | Mounts SPIFFE CSI volume delivering a rotated JWT-SVID for SPIRE OIDC → AWS STS | Multi-cloud / hybrid clusters running SPIRE OIDC federation |
+| `RolesAnywhere` | Mounts SPIFFE CSI X.509-SVID socket + hardened `aws_signing_helper serve` loopback sidecar (`127.0.0.1`) | Private/air-gapped enterprise networks with AWS IAM Roles Anywhere |
+| `StaticSecret` | Mounts a pre-existing `Secret` in `ack-system` into the child Pod only (`AWS_SHARED_CREDENTIALS_FILE`) | Non-STS labs or legacy environments |
 
 ---
 
