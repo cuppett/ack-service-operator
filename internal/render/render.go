@@ -113,14 +113,12 @@ func ForController(
 	}
 
 	sa := &corev1.ServiceAccount{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      baseName,
-			Namespace: namespace,
-			Labels:    copyMap(labels),
-			Annotations: map[string]string{
-				"eks.amazonaws.com/role-arn": cr.Spec.IAM.RoleARN,
-				"eks.amazonaws.com/audience": audience,
-			},
+		Name:      baseName,
+		Namespace: namespace,
+		Labels:    copyMap(labels),
+		Annotations: map[string]string{
+			"eks.amazonaws.com/role-arn": cr.Spec.IAM.RoleARN,
+			"eks.amazonaws.com/audience": audience,
 		},
 	}
 
@@ -155,29 +153,23 @@ func ForController(
 	}
 
 	cm := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cmName,
-			Namespace: namespace,
-			Labels:    copyMap(labels),
-		},
-		Data: cmData,
+		Name:      cmName,
+		Namespace: namespace,
+		Labels:    copyMap(labels),
+		Data:      cmData,
 	}
 
 	role := &rbacv1.Role{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      baseName,
-			Namespace: namespace,
-			Labels:    copyMap(labels),
-		},
-		Rules: deepCopyRules(entry.NamespaceRules),
+		Name:      baseName,
+		Namespace: namespace,
+		Labels:    copyMap(labels),
+		Rules:     deepCopyRules(entry.NamespaceRules),
 	}
 
 	roleBinding := &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      baseName,
-			Namespace: namespace,
-			Labels:    copyMap(labels),
-		},
+		Name:      baseName,
+		Namespace: namespace,
+		Labels:    copyMap(labels),
 		RoleRef: rbacv1.RoleRef{
 			APIGroup: rbacv1.GroupName,
 			Kind:     "Role",
@@ -193,18 +185,14 @@ func ForController(
 	}
 
 	clusterRole := &rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   baseName,
-			Labels: copyMap(labels),
-		},
-		Rules: deepCopyRules(entry.ClusterRules),
+		Name:   baseName,
+		Labels: copyMap(labels),
+		Rules:  deepCopyRules(entry.ClusterRules),
 	}
 
 	clusterRoleBinding := &rbacv1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   baseName,
-			Labels: copyMap(labels),
-		},
+		Name:   baseName,
+		Labels: copyMap(labels),
 		RoleRef: rbacv1.RoleRef{
 			APIGroup: rbacv1.GroupName,
 			Kind:     "ClusterRole",
@@ -238,8 +226,8 @@ func ForController(
 			Name: k,
 			ValueFrom: &corev1.EnvVarSource{
 				ConfigMapKeyRef: &corev1.ConfigMapKeySelector{
-					LocalObjectReference: corev1.LocalObjectReference{Name: cmName},
-					Key:                  k,
+					Name: cmName,
+					Key:  k,
 				},
 			},
 		})
@@ -302,11 +290,9 @@ func ForController(
 		}
 		minAvailable := intstr.FromInt32(1)
 		pdb = &policyv1.PodDisruptionBudget{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      baseName,
-				Namespace: namespace,
-				Labels:    copyMap(labels),
-			},
+			Name:      baseName,
+			Namespace: namespace,
+			Labels:    copyMap(labels),
 			Spec: policyv1.PodDisruptionBudgetSpec{
 				MinAvailable: &minAvailable,
 				Selector:     spreadSelector.DeepCopy(),
@@ -315,11 +301,9 @@ func ForController(
 	}
 
 	dep := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      baseName,
-			Namespace: namespace,
-			Labels:    copyMap(labels),
-		},
+		Name:      baseName,
+		Namespace: namespace,
+		Labels:    copyMap(labels),
 		Spec: appsv1.DeploymentSpec{
 			Replicas: &replicas,
 			Strategy: strategy,
@@ -368,21 +352,17 @@ func ForController(
 								{Name: "http", ContainerPort: 8080, Protocol: corev1.ProtocolTCP},
 							},
 							LivenessProbe: &corev1.Probe{
-								ProbeHandler: corev1.ProbeHandler{
-									HTTPGet: &corev1.HTTPGetAction{
-										Path: "/healthz",
-										Port: intstr.FromInt32(8081),
-									},
+								HTTPGet: &corev1.HTTPGetAction{
+									Path: "/healthz",
+									Port: intstr.FromInt32(8081),
 								},
 								InitialDelaySeconds: 15,
 								PeriodSeconds:       20,
 							},
 							ReadinessProbe: &corev1.Probe{
-								ProbeHandler: corev1.ProbeHandler{
-									HTTPGet: &corev1.HTTPGetAction{
-										Path: "/readyz",
-										Port: intstr.FromInt32(8081),
-									},
+								HTTPGet: &corev1.HTTPGetAction{
+									Path: "/readyz",
+									Port: intstr.FromInt32(8081),
 								},
 								InitialDelaySeconds: 5,
 								PeriodSeconds:       10,
@@ -508,18 +488,14 @@ func renderTenantRoles(
 	viewerLabels["ack.cuppett.dev/persona"] = "tenant-viewer"
 
 	editor := &rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   TenantEditorRoleName(cr.Spec.Service),
-			Labels: editorLabels,
-		},
-		Rules: editorRules,
+		Name:   TenantEditorRoleName(cr.Spec.Service),
+		Labels: editorLabels,
+		Rules:  editorRules,
 	}
 	viewer := &rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   TenantViewerRoleName(cr.Spec.Service),
-			Labels: viewerLabels,
-		},
-		Rules: viewerRules,
+		Name:   TenantViewerRoleName(cr.Spec.Service),
+		Labels: viewerLabels,
+		Rules:  viewerRules,
 	}
 	return editor, viewer
 }

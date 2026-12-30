@@ -61,7 +61,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		for _, nsName := range []string{opNamespace, controllersNS} {
-			ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: nsName}}
+			ns := &corev1.Namespace{Name: nsName}
 			err = k8sClient.Create(ctx, ns)
 			if err != nil && !apierrors.IsAlreadyExists(err) {
 				Expect(err).NotTo(HaveOccurred())
@@ -80,7 +80,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 	})
 
 	reconcileTwice := func(ctx context.Context, name string) (reconcile.Result, error) {
-		req := reconcile.Request{NamespacedName: types.NamespacedName{Name: name}}
+		req := reconcile.Request{Name: name}
 		res, err := reconciler.Reconcile(ctx, req)
 		if err != nil {
 			return res, err
@@ -90,7 +90,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 
 	It("stages at zero replicas, applies CRDs via SSA, blocks on legacy Deployment, activates cleanly, and retains CRDs on delete", func() {
 		cr := &ackv1alpha1.ACKServiceController{
-			ObjectMeta: metav1.ObjectMeta{Name: "s3"},
+			Name: "s3",
 			Spec: ackv1alpha1.ACKServiceControllerSpec{
 				Service:         "s3",
 				Mode:            ackv1alpha1.ActivationModeStaged,
@@ -139,10 +139,8 @@ var _ = Describe("ACKServiceController Controller", func() {
 
 		By("refusing Active while a legacy standalone S3 Deployment exists")
 		legacy := &appsv1.Deployment{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "ack-s3-controller",
-				Namespace: controllersNS,
-			},
+			Name:      "ack-s3-controller",
+			Namespace: controllersNS,
 			Spec: appsv1.DeploymentSpec{
 				Selector: &metav1.LabelSelector{MatchLabels: map[string]string{testAppLabel: "legacy-s3"}},
 				Template: corev1.PodTemplateSpec{
@@ -157,7 +155,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 
 		got.Spec.Mode = ackv1alpha1.ActivationModeActive
 		Expect(k8sClient.Update(ctx, &got)).To(Succeed())
-		_, err = reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "s3"}})
+		_, err = reconciler.Reconcile(ctx, reconcile.Request{Name: "s3"})
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "s3"}, &got)).To(Succeed())
@@ -175,7 +173,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 
 		By("activating once the legacy Deployment is removed")
 		Expect(k8sClient.Delete(ctx, legacy)).To(Succeed())
-		_, err = reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "s3"}})
+		_, err = reconciler.Reconcile(ctx, reconcile.Request{Name: "s3"})
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: controllersNS, Name: render.ResourceName("s3")}, &dep)).To(Succeed())
@@ -189,7 +187,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 
 		By("deleting ACKServiceController removes child Deployment but preserves CRDs")
 		Expect(k8sClient.Delete(ctx, &got)).To(Succeed())
-		_, err = reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "s3"}})
+		_, err = reconciler.Reconcile(ctx, reconcile.Request{Name: "s3"})
 		Expect(err).NotTo(HaveOccurred())
 
 		err = k8sClient.Get(ctx, types.NamespacedName{Name: "s3"}, &got)
@@ -209,7 +207,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 
 	It("deploys child service controllers into a separate ControllersNamespace when configured", func() {
 		const childNS = "ack-controllers-isolated"
-		ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: childNS}}
+		ns := &corev1.Namespace{Name: childNS}
 		err := k8sClient.Create(ctx, ns)
 		if err != nil && !apierrors.IsAlreadyExists(err) {
 			Expect(err).NotTo(HaveOccurred())
@@ -217,7 +215,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 		reconciler.ControllersNamespace = childNS
 
 		cr := &ackv1alpha1.ACKServiceController{
-			ObjectMeta: metav1.ObjectMeta{Name: "sqs-isolated"},
+			Name: "sqs-isolated",
 			Spec: ackv1alpha1.ACKServiceControllerSpec{
 				Service: "sqs",
 				Mode:    ackv1alpha1.ActivationModeStaged,
@@ -238,7 +236,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
 
 		Expect(k8sClient.Delete(ctx, cr)).To(Succeed())
-		_, err = reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "sqs-isolated"}})
+		_, err = reconciler.Reconcile(ctx, reconcile.Request{Name: "sqs-isolated"})
 		Expect(err).NotTo(HaveOccurred())
 		err = k8sClient.Get(ctx, types.NamespacedName{Namespace: childNS, Name: render.ResourceName("sqs")}, &dep)
 		Expect(apierrors.IsNotFound(err)).To(BeTrue())
@@ -246,7 +244,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 
 	It("rejects co-locating OperatorNamespace and ControllersNamespace", func() {
 		cr := &ackv1alpha1.ACKServiceController{
-			ObjectMeta: metav1.ObjectMeta{Name: "s3-colocated"},
+			Name: "s3-colocated",
 			Spec: ackv1alpha1.ACKServiceControllerSpec{
 				Service: "s3",
 				Mode:    ackv1alpha1.ActivationModeStaged,
@@ -258,7 +256,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 		defer func() { _ = k8sClient.Delete(ctx, cr) }()
 
 		reconciler.ControllersNamespace = opNamespace
-		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: types.NamespacedName{Name: "s3-colocated"}})
+		_, err := reconciler.Reconcile(ctx, reconcile.Request{Name: "s3-colocated"})
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("must be distinct"))
 	})

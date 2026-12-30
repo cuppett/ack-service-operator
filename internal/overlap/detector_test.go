@@ -24,7 +24,6 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -146,10 +145,8 @@ func TestDetector(t *testing.T) {
 			name: "legacy Deployment blocks",
 			objs: []client.Object{
 				&appsv1.Deployment{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      testLegacyS3Pkg,
-						Namespace: testAckSystem,
-					},
+					Name:      testLegacyS3Pkg,
+					Namespace: testAckSystem,
 				},
 			},
 			wantBlocked: true,
@@ -159,13 +156,11 @@ func TestDetector(t *testing.T) {
 			name: "umbrella-managed Deployment does not block",
 			objs: []client.Object{
 				&appsv1.Deployment{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "ack-s3-managed",
-						Namespace: testAckSystem,
-						Labels: map[string]string{
-							ManagedByLabel:           "ack-service-operator",
-							"app.kubernetes.io/name": testLegacyS3Pkg,
-						},
+					Name:      "ack-s3-managed",
+					Namespace: testAckSystem,
+					Labels: map[string]string{
+						ManagedByLabel:           "ack-service-operator",
+						"app.kubernetes.io/name": testLegacyS3Pkg,
 					},
 				},
 			},
@@ -175,11 +170,9 @@ func TestDetector(t *testing.T) {
 			name: "legacy Pod blocks",
 			objs: []client.Object{
 				&corev1.Pod{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "ack-s3-controller-xyz",
-						Namespace: testAckSystem,
-						Labels:    map[string]string{"app.kubernetes.io/name": testLegacyS3Pkg},
-					},
+					Name:      "ack-s3-controller-xyz",
+					Namespace: testAckSystem,
+					Labels:    map[string]string{"app.kubernetes.io/name": testLegacyS3Pkg},
 				},
 			},
 			wantBlocked: true,

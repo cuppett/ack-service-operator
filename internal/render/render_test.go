@@ -25,7 +25,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
 	ackv1alpha1 "github.com/cuppett/ack-service-operator/api/v1alpha1"
@@ -44,7 +43,7 @@ func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
 	sqsEntry, _ := lf.Lookup("sqs")
 
 	s3CR := &ackv1alpha1.ACKServiceController{
-		ObjectMeta: metav1.ObjectMeta{Name: "s3"},
+		Name: "s3",
 		Spec: ackv1alpha1.ACKServiceControllerSpec{
 			Service:         "s3",
 			Mode:            ackv1alpha1.ActivationModeStaged,
@@ -56,7 +55,7 @@ func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
 		},
 	}
 	sqsCR := &ackv1alpha1.ACKServiceController{
-		ObjectMeta: metav1.ObjectMeta{Name: "sqs"},
+		Name: "sqs",
 		Spec: ackv1alpha1.ACKServiceControllerSpec{
 			Service: "sqs",
 			Mode:    ackv1alpha1.ActivationModeActive,
@@ -157,7 +156,7 @@ func TestTenantRolesAcrossAll73Services(t *testing.T) {
 	for _, svc := range lf.SupportedServices() {
 		entry, _ := lf.Lookup(svc)
 		cr := &ackv1alpha1.ACKServiceController{
-			ObjectMeta: metav1.ObjectMeta{Name: svc},
+			Name: svc,
 			Spec: ackv1alpha1.ACKServiceControllerSpec{
 				Service: svc,
 				Mode:    ackv1alpha1.ActivationModeStaged,
@@ -210,7 +209,7 @@ func TestForControllerHighAvailability(t *testing.T) {
 	rdsEntry, _ := lf.Lookup(svcRDS)
 
 	singleCR := &ackv1alpha1.ACKServiceController{
-		ObjectMeta: metav1.ObjectMeta{Name: svcRDS},
+		Name: svcRDS,
 		Spec: ackv1alpha1.ACKServiceControllerSpec{
 			Service: svcRDS,
 			Mode:    ackv1alpha1.ActivationModeActive,
@@ -230,7 +229,7 @@ func TestForControllerHighAvailability(t *testing.T) {
 	}
 
 	haCR := &ackv1alpha1.ACKServiceController{
-		ObjectMeta: metav1.ObjectMeta{Name: svcRDS},
+		Name: svcRDS,
 		Spec: ackv1alpha1.ACKServiceControllerSpec{
 			Service: svcRDS,
 			Mode:    ackv1alpha1.ActivationModeActive,

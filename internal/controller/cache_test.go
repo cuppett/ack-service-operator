@@ -45,7 +45,7 @@ var _ = Describe("Manager cache scoping", func() {
 			otherNS       = "cache-foreign"
 		)
 		for _, nsName := range []string{controllersNS, otherNS} {
-			ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: nsName}}
+			ns := &corev1.Namespace{Name: nsName}
 			err := k8sClient.Create(ctx, ns)
 			if err != nil && !apierrors.IsAlreadyExists(err) {
 				Expect(err).NotTo(HaveOccurred())
@@ -53,15 +53,15 @@ var _ = Describe("Manager cache scoping", func() {
 		}
 
 		secretInCtrlNS := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Namespace: controllersNS, Name: "do-not-cache-local"},
-			Data:       map[string][]byte{"token": []byte("super-secret-local")},
+			Namespace: controllersNS, Name: "do-not-cache-local",
+			Data: map[string][]byte{"token": []byte("super-secret-local")},
 		}
 		Expect(k8sClient.Create(ctx, secretInCtrlNS)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, secretInCtrlNS) })
 
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Namespace: otherNS, Name: "do-not-cache"},
-			Data:       map[string][]byte{"token": []byte("super-secret")},
+			Namespace: otherNS, Name: "do-not-cache",
+			Data: map[string][]byte{"token": []byte("super-secret")},
 		}
 		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, secret) })
@@ -72,7 +72,7 @@ var _ = Describe("Manager cache scoping", func() {
 				lbls[overlap.ManagedByLabel] = render.ManagedByValue
 			}
 			return &appsv1.Deployment{
-				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, Labels: lbls},
+				Namespace: ns, Name: name, Labels: lbls,
 				Spec: appsv1.DeploymentSpec{
 					Selector: &metav1.LabelSelector{MatchLabels: map[string]string{testAppLabel: name}},
 					Template: corev1.PodTemplateSpec{

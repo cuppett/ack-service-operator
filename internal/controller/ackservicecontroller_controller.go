@@ -253,7 +253,7 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 ) error {
 	b := render.ForController(cr, entry, r.targetNamespace(), replicas)
 
-	sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: b.ServiceAccount.Name, Namespace: b.ServiceAccount.Namespace}}
+	sa := &corev1.ServiceAccount{Name: b.ServiceAccount.Name, Namespace: b.ServiceAccount.Namespace}
 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, sa, func() error {
 		sa.Labels = b.ServiceAccount.Labels
 		if sa.Annotations == nil {
@@ -265,7 +265,7 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		return fmt.Errorf("reconcile ServiceAccount %s: %w", sa.Name, err)
 	}
 
-	cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: b.ConfigMap.Name, Namespace: b.ConfigMap.Namespace}}
+	cm := &corev1.ConfigMap{Name: b.ConfigMap.Name, Namespace: b.ConfigMap.Namespace}
 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, cm, func() error {
 		cm.Labels = b.ConfigMap.Labels
 		cm.Data = b.ConfigMap.Data
@@ -274,7 +274,7 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		return fmt.Errorf("reconcile ConfigMap %s: %w", cm.Name, err)
 	}
 
-	role := &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: b.Role.Name, Namespace: b.Role.Namespace}}
+	role := &rbacv1.Role{Name: b.Role.Name, Namespace: b.Role.Namespace}
 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, role, func() error {
 		role.Labels = b.Role.Labels
 		role.Rules = b.Role.Rules
@@ -283,7 +283,7 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		return fmt.Errorf("reconcile Role %s: %w", role.Name, err)
 	}
 
-	rb := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: b.RoleBinding.Name, Namespace: b.RoleBinding.Namespace}}
+	rb := &rbacv1.RoleBinding{Name: b.RoleBinding.Name, Namespace: b.RoleBinding.Namespace}
 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, rb, func() error {
 		rb.Labels = b.RoleBinding.Labels
 		rb.RoleRef = b.RoleBinding.RoleRef
@@ -293,7 +293,7 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		return fmt.Errorf("reconcile RoleBinding %s: %w", rb.Name, err)
 	}
 
-	crole := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: b.ClusterRole.Name}}
+	crole := &rbacv1.ClusterRole{Name: b.ClusterRole.Name}
 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, crole, func() error {
 		crole.Labels = b.ClusterRole.Labels
 		crole.Rules = b.ClusterRole.Rules
@@ -302,7 +302,7 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		return fmt.Errorf("reconcile ClusterRole %s: %w", crole.Name, err)
 	}
 
-	crb := &rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: b.ClusterRoleBinding.Name}}
+	crb := &rbacv1.ClusterRoleBinding{Name: b.ClusterRoleBinding.Name}
 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, crb, func() error {
 		crb.Labels = b.ClusterRoleBinding.Labels
 		crb.RoleRef = b.ClusterRoleBinding.RoleRef
@@ -313,7 +313,7 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 	}
 
 	for _, tenantRole := range []*rbacv1.ClusterRole{b.TenantEditorClusterRole, b.TenantViewerClusterRole} {
-		tr := &rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: tenantRole.Name}}
+		tr := &rbacv1.ClusterRole{Name: tenantRole.Name}
 		if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, tr, func() error {
 			tr.Labels = tenantRole.Labels
 			tr.Rules = tenantRole.Rules
@@ -323,7 +323,7 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		}
 	}
 
-	dep := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: b.Deployment.Name, Namespace: b.Deployment.Namespace}}
+	dep := &appsv1.Deployment{Name: b.Deployment.Name, Namespace: b.Deployment.Namespace}
 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, dep, func() error {
 		dep.Labels = b.Deployment.Labels
 		dep.Spec = b.Deployment.Spec
@@ -334,10 +334,8 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 
 	if b.PodDisruptionBudget != nil {
 		pdb := &policyv1.PodDisruptionBudget{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      b.PodDisruptionBudget.Name,
-				Namespace: b.PodDisruptionBudget.Namespace,
-			},
+			Name:      b.PodDisruptionBudget.Name,
+			Namespace: b.PodDisruptionBudget.Namespace,
 		}
 		if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, pdb, func() error {
 			pdb.Labels = b.PodDisruptionBudget.Labels
@@ -348,10 +346,8 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		}
 	} else {
 		stalePDB := &policyv1.PodDisruptionBudget{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      b.Deployment.Name,
-				Namespace: b.Deployment.Namespace,
-			},
+			Name:      b.Deployment.Name,
+			Namespace: b.Deployment.Namespace,
 		}
 		if err := r.Delete(ctx, stalePDB); err != nil && !apierrors.IsNotFound(err) {
 			return fmt.Errorf("delete stale PodDisruptionBudget %s: %w", stalePDB.Name, err)
@@ -380,16 +376,16 @@ func (r *ACKServiceControllerReconciler) reconcileDelete(ctx context.Context, cr
 
 	targetNS := r.targetNamespace()
 	toDelete := []client.Object{
-		&policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
-		&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
-		&rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: baseName}},
-		&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: baseName}},
-		&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: render.TenantEditorRoleName(cr.Spec.Service)}},
-		&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: render.TenantViewerRoleName(cr.Spec.Service)}},
-		&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
-		&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
-		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: cmName, Namespace: targetNS}},
-		&corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
+		&policyv1.PodDisruptionBudget{Name: baseName, Namespace: targetNS},
+		&appsv1.Deployment{Name: baseName, Namespace: targetNS},
+		&rbacv1.ClusterRoleBinding{Name: baseName},
+		&rbacv1.ClusterRole{Name: baseName},
+		&rbacv1.ClusterRole{Name: render.TenantEditorRoleName(cr.Spec.Service)},
+		&rbacv1.ClusterRole{Name: render.TenantViewerRoleName(cr.Spec.Service)},
+		&rbacv1.RoleBinding{Name: baseName, Namespace: targetNS},
+		&rbacv1.Role{Name: baseName, Namespace: targetNS},
+		&corev1.ConfigMap{Name: cmName, Namespace: targetNS},
+		&corev1.ServiceAccount{Name: baseName, Namespace: targetNS},
 	}
 	for _, obj := range toDelete {
 		if err := r.Delete(ctx, obj); err != nil && !apierrors.IsNotFound(err) {
