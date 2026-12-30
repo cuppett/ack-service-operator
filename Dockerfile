@@ -2,7 +2,7 @@
 # Red Hat Hardened Images (Project Hummingbird) via the anonymous access
 # endpoint - registry.redhat.com itself requires a Red Hat login, which CI
 # workflows do not carry.
-FROM registry.access.redhat.com/hi/go:1.27 AS builder
+FROM --platform=$BUILDPLATFORM registry.access.redhat.com/hi/go:1.27 AS builder
 ARG TARGETOS
 ARG TARGETARCH
 
@@ -19,8 +19,8 @@ COPY cmd/ cmd/
 COPY api/ api/
 COPY internal/ internal/
 
-# Build
-RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -a -o manager ./cmd
+# Build natively on BUILDPLATFORM and cross-compile to TARGETOS/TARGETARCH.
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o manager ./cmd
 
 # Use the Red Hat Hardened Images static base to package the manager binary.
 # It carries no shell and no glibc - only CA certs and tzdata - which is all a
