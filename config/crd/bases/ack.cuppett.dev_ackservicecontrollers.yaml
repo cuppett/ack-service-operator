@@ -79,28 +79,164 @@ spec:
               iam:
                 description: iam configures the per-service AWS IAM role and projected
                   token audience.
+                minProperties: 1
                 properties:
                   audience:
                     default: sts.amazonaws.com
                     description: |-
-                      audience is the projected ServiceAccount token audience used for STS AssumeRoleWithWebIdentity.
+                      audience is the projected ServiceAccount token audience used for WebIdentity STS auth.
                       Explicitly set to sts.amazonaws.com by default so OpenShift/ROSA does not project "openshift".
                     maxLength: 256
                     minLength: 1
                     type: string
+                  authType:
+                    default: WebIdentity
+                    description: |-
+                      authType selects the AWS authentication mechanism (WebIdentity, SPIFFE, RolesAnywhere, or StaticSecret).
+                      Defaults to WebIdentity (direct projected ServiceAccountToken + STS AssumeRoleWithWebIdentity).
+                    enum:
+                    - WebIdentity
+                    - SPIFFE
+                    - RolesAnywhere
+                    - StaticSecret
+                    type: string
                   roleARN:
                     description: |-
                       roleARN is the AWS IAM role ARN assumed exclusively by this service's controller.
-                      The umbrella operator never creates or modifies IAM roles.
+                      Required for WebIdentity, SPIFFE, and RolesAnywhere auth modes.
                     maxLength: 2048
                     minLength: 20
                     type: string
                     x-kubernetes-validations:
                     - message: roleARN must be a valid AWS IAM role ARN
                       rule: self.matches('^arn:aws(-cn|-us-gov)?:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$')
-                required:
-                - roleARN
+                  rolesAnywhere:
+                    description: rolesAnywhere configures AWS IAM Roles Anywhere with
+                      SPIFFE X.509-SVID when authType is RolesAnywhere.
+                    minProperties: 1
+                    properties:
+                      csiDriver:
+                        default: csi.spiffe.io
+                        description: csiDriver is the SPIFFE CSI driver name mounted
+                          into the signing helper sidecar.
+                        maxLength: 253
+                        minLength: 1
+                        type: string
+                      profileARN:
+                        description: profileARN is the AWS IAM Roles Anywhere Profile
+                          ARN.
+                        maxLength: 2048
+                        minLength: 20
+                        type: string
+                        x-kubernetes-validations:
+                        - message: profileARN must be a valid IAM Roles Anywhere Profile
+                            ARN
+                          rule: self.matches('^arn:aws(-cn|-us-gov)?:rolesanywhere:[a-z0-9-]+:[0-9]{12}:profile/[A-Za-z0-9-]+$')
+                      serverPort:
+                        default: 9911
+                        description: serverPort is the pod-local loopback port served
+                          by aws_signing_helper serve.
+                        format: int32
+                        maximum: 65535
+                        minimum: 1024
+                        type: integer
+                      signingHelperImage:
+                        description: signingHelperImage is the container image providing
+                          aws_signing_helper.
+                        maxLength: 512
+                        minLength: 1
+                        type: string
+                      socketPath:
+                        default: /run/spire/sockets/agent.sock
+                        description: socketPath is the SPIFFE Workload API Unix domain
+                          socket path inside the sidecar.
+                        maxLength: 512
+                        minLength: 1
+                        type: string
+                      trustAnchorARN:
+                        description: trustAnchorARN is the AWS IAM Roles Anywhere
+                          TrustAnchor ARN.
+                        maxLength: 2048
+                        minLength: 20
+                        type: string
+                        x-kubernetes-validations:
+                        - message: trustAnchorARN must be a valid IAM Roles Anywhere
+                            TrustAnchor ARN
+                          rule: self.matches('^arn:aws(-cn|-us-gov)?:rolesanywhere:[a-z0-9-]+:[0-9]{12}:trust-anchor/[A-Za-z0-9-]+$')
+                    required:
+                    - profileARN
+                    - signingHelperImage
+                    - trustAnchorARN
+                    type: object
+                  spiffe:
+                    description: spiffe configures SPIRE OIDC JWT-SVID authentication
+                      when authType is SPIFFE.
+                    minProperties: 1
+                    properties:
+                      csiDriver:
+                        default: csi.spiffe.io
+                        description: csiDriver is the CSI driver name mounted into
+                          the child Pod.
+                        maxLength: 253
+                        minLength: 1
+                        type: string
+                      mountPath:
+                        default: /run/spire/tokens
+                        description: mountPath is the directory where the SPIFFE CSI
+                          volume is mounted.
+                        maxLength: 512
+                        minLength: 1
+                        type: string
+                      tokenPath:
+                        description: tokenPath is the path inside the container where
+                          the rotated JWT-SVID file is written.
+                        maxLength: 512
+                        minLength: 1
+                        type: string
+                    required:
+                    - tokenPath
+                    type: object
+                  staticSecret:
+                    description: staticSecret configures a pre-existing ack-system
+                      Secret mount when authType is StaticSecret.
+                    minProperties: 1
+                    properties:
+                      credentialsKey:
+                        default: credentials
+                        description: credentialsKey is the Secret data key containing
+                          the AWS shared credentials file.
+                        maxLength: 253
+                        minLength: 1
+                        type: string
+                      profile:
+                        default: default
+                        description: profile is the AWS shared credentials profile
+                          name (AWS_PROFILE).
+                        maxLength: 128
+                        minLength: 1
+                        type: string
+                      secretName:
+                        description: secretName is the name of the pre-existing Secret
+                          in ack-system.
+                        maxLength: 253
+                        minLength: 1
+                        type: string
+                    required:
+                    - secretName
+                    type: object
                 type: object
+                x-kubernetes-validations:
+                - message: iam.roleARN is required unless iam.authType is StaticSecret
+                  rule: (has(self.authType) && self.authType == 'StaticSecret') ||
+                    (has(self.roleARN) && size(self.roleARN) > 0)
+                - message: iam.spiffe is required when iam.authType is SPIFFE
+                  rule: '!has(self.authType) || self.authType != ''SPIFFE'' || has(self.spiffe)'
+                - message: iam.rolesAnywhere is required when iam.authType is RolesAnywhere
+                  rule: '!has(self.authType) || self.authType != ''RolesAnywhere''
+                    || has(self.rolesAnywhere)'
+                - message: iam.staticSecret is required when iam.authType is StaticSecret
+                  rule: '!has(self.authType) || self.authType != ''StaticSecret''
+                    || has(self.staticSecret)'
               mode:
                 default: Staged
                 description: |-

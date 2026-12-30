@@ -356,10 +356,9 @@ func TestProxyInheritanceOverrideAndTrustedCA(t *testing.T) {
 	if b.TrustedCAConfigMap == nil || b.TrustedCAConfigMap.Labels[OpenShiftInjectCALbl] != testTrue {
 		t.Fatalf("expected OpenShift trusted CA ConfigMap with inject label, got %+v", b.TrustedCAConfigMap)
 	}
-	if len(b.Deployment.Spec.Template.Spec.Volumes) != 1 ||
+	if len(b.Deployment.Spec.Template.Spec.Volumes) != 2 ||
 		b.Deployment.Spec.Template.Spec.Volumes[0].ConfigMap.Name != TrustedCAConfigMapName("s3") {
-		t.Errorf("expected trusted-ca volume targeting %s, got %+v",
-			TrustedCAConfigMapName("s3"), b.Deployment.Spec.Template.Spec.Volumes)
+		t.Errorf("expected trusted-ca + iam token volumes, got %+v", b.Deployment.Spec.Template.Spec.Volumes)
 	}
 
 	// Explicit ConfigMap ref mode must NOT create a managed OpenShift CA ConfigMap.
@@ -372,10 +371,10 @@ func TestProxyInheritanceOverrideAndTrustedCA(t *testing.T) {
 	if b2.TrustedCAConfigMap != nil {
 		t.Errorf("expected nil managed TrustedCAConfigMap for explicit ConfigMap ref")
 	}
-	if len(b2.Deployment.Spec.Template.Spec.Volumes) != 1 ||
+	if len(b2.Deployment.Spec.Template.Spec.Volumes) != 2 ||
 		b2.Deployment.Spec.Template.Spec.Volumes[0].ConfigMap.Name != "corp-root-ca" ||
 		b2.Deployment.Spec.Template.Spec.Volumes[0].ConfigMap.Items[0].Key != "corp.pem" {
-		t.Errorf("unexpected explicit CA volume: %+v", b2.Deployment.Spec.Template.Spec.Volumes)
+		t.Errorf("unexpected explicit CA volumes: %+v", b2.Deployment.Spec.Template.Spec.Volumes)
 	}
 }
 
@@ -465,5 +464,88 @@ func TestMetricsServiceAndOptionalServiceMonitor(t *testing.T) {
 	if bSM.ServiceMonitor == nil || bSM.ServiceMonitor.GetKind() != "ServiceMonitor" ||
 		bSM.ServiceMonitor.GetAPIVersion() != "monitoring.coreos.com/v1" {
 		t.Fatalf("expected monitoring.coreos.com/v1 ServiceMonitor, got %+v", bSM.ServiceMonitor)
+	}
+}
+
+func TestIAMAuthModes(t *testing.T) {
+	lf, err := lockfile.Load()
+	if err != nil {
+		t.Fatalf("load lockfile: %v", err)
+	}
+	s3Entry, _ := lf.Lookup("s3")
+	envMapOf := func(c corev1.Container) map[string]string {
+		m := make(map[string]string, len(c.Env))
+		for _, e := range c.Env {
+			m[e.Name] = e.Value
+		}
+		return m
+	}
+
+	// 1. Default WebIdentity projects SA token directly (zero Pod Identity webhook dependency).
+	webCR := &ackv1alpha1.ACKServiceController{
+		Name: "s3",
+		Spec: ackv1alpha1.ACKServiceControllerSpec{
+			Service: "s3",
+			Mode:    ackv1alpha1.ActivationModeActive,
+			Region:  testRegion,
+			IAM:     ackv1alpha1.IAMConfig{RoleARN: testS3RoleARN},
+		},
+	}
+	bWeb := ForController(webCR, s3Entry, "ack-system", 1)
+	webEnv := envMapOf(bWeb.Deployment.Spec.Template.Spec.Containers[0])
+	if webEnv["AWS_ROLE_ARN"] != testS3RoleARN || webEnv["AWS_WEB_IDENTITY_TOKEN_FILE"] != webIDTokenFile {
+		t.Errorf("WebIdentity env missing direct projection: %+v", webEnv)
+	}
+	if len(bWeb.Deployment.Spec.Template.Spec.Volumes) != 1 ||
+		bWeb.Deployment.Spec.Template.Spec.Volumes[0].Projected == nil {
+		t.Errorf("expected direct projected SA token volume, got %+v", bWeb.Deployment.Spec.Template.Spec.Volumes)
+	}
+
+	// 2. SPIFFE OIDC mounts SPIFFE CSI driver and sets AWS_WEB_IDENTITY_TOKEN_FILE.
+	spiffeCR := webCR.DeepCopy()
+	spiffeCR.Spec.IAM = ackv1alpha1.IAMConfig{
+		AuthType: ackv1alpha1.IAMAuthTypeSPIFFE,
+		RoleARN:  testS3RoleARN,
+		SPIFFE:   ackv1alpha1.SPIFFEAuthConfig{TokenPath: "/run/spire/tokens/aws.jwt"},
+	}
+	bSPIFFE := ForController(spiffeCR, s3Entry, "ack-system", 1)
+	spiffeEnv := envMapOf(bSPIFFE.Deployment.Spec.Template.Spec.Containers[0])
+	if spiffeEnv["AWS_WEB_IDENTITY_TOKEN_FILE"] != "/run/spire/tokens/aws.jwt" ||
+		bSPIFFE.Deployment.Spec.Template.Spec.Volumes[0].CSI.Driver != defaultSPIFFEDriver {
+		t.Errorf("unexpected SPIFFE rendering: env=%+v vols=%+v", spiffeEnv, bSPIFFE.Deployment.Spec.Template.Spec.Volumes)
+	}
+
+	// 3. RolesAnywhere adds hardened aws_signing_helper sidecar + loopback URI.
+	raCR := webCR.DeepCopy()
+	raCR.Spec.IAM = ackv1alpha1.IAMConfig{
+		AuthType: ackv1alpha1.IAMAuthTypeRolesAnywhere,
+		RoleARN:  testS3RoleARN,
+		RolesAnywhere: ackv1alpha1.RolesAnywhereAuthConfig{
+			TrustAnchorARN:     "arn:aws:rolesanywhere:us-east-2:111122223333:trust-anchor/11111111-2222-3333-4444-555555555555",
+			ProfileARN:         "arn:aws:rolesanywhere:us-east-2:111122223333:profile/11111111-2222-3333-4444-555555555555",
+			SigningHelperImage: "ghcr.io/example/aws-signing-helper:v1",
+		},
+	}
+	bRA := ForController(raCR, s3Entry, "ack-system", 1)
+	if len(bRA.Deployment.Spec.Template.Spec.Containers) != 2 ||
+		bRA.Deployment.Spec.Template.Spec.Containers[1].Name != "roles-anywhere-helper" {
+		t.Fatalf("expected roles-anywhere-helper sidecar, got %+v", bRA.Deployment.Spec.Template.Spec.Containers)
+	}
+	raEnv := envMapOf(bRA.Deployment.Spec.Template.Spec.Containers[0])
+	if raEnv["AWS_CONTAINER_CREDENTIALS_FULL_URI"] != "http://127.0.0.1:9911/latest/meta-data/iam/security-credentials/" {
+		t.Errorf("unexpected RolesAnywhere credentials URI: %q", raEnv["AWS_CONTAINER_CREDENTIALS_FULL_URI"])
+	}
+
+	// 4. StaticSecret mounts pre-existing Secret directly in child Pod only.
+	staticCR := webCR.DeepCopy()
+	staticCR.Spec.IAM = ackv1alpha1.IAMConfig{
+		AuthType:     ackv1alpha1.IAMAuthTypeStaticSecret,
+		StaticSecret: ackv1alpha1.StaticSecretAuthConfig{SecretName: "aws-s3-static"},
+	}
+	bStatic := ForController(staticCR, s3Entry, "ack-system", 1)
+	staticEnv := envMapOf(bStatic.Deployment.Spec.Template.Spec.Containers[0])
+	if staticEnv["AWS_SHARED_CREDENTIALS_FILE"] != staticCredsFile ||
+		bStatic.Deployment.Spec.Template.Spec.Volumes[0].Secret.SecretName != "aws-s3-static" {
+		t.Errorf("unexpected StaticSecret rendering: env=%+v vols=%+v", staticEnv, bStatic.Deployment.Spec.Template.Spec.Volumes)
 	}
 }

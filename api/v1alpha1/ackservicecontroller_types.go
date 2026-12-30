@@ -91,24 +91,161 @@ const (
 	ConditionDeploymentAvailable = "DeploymentAvailable"
 )
 
-// IAMConfig specifies the pre-provisioned AWS IAM role bound to this service's
-// dedicated Kubernetes ServiceAccount via IRSA / STS Web Identity.
-type IAMConfig struct {
-	// roleARN is the AWS IAM role ARN assumed exclusively by this service's controller.
-	// The umbrella operator never creates or modifies IAM roles.
+// IAMAuthType selects how the managed ACK service controller authenticates to AWS.
+// +kubebuilder:validation:Enum=WebIdentity;SPIFFE;RolesAnywhere;StaticSecret
+type IAMAuthType string
+
+const (
+	// IAMAuthTypeWebIdentity projects a Kubernetes ServiceAccountToken directly into
+	// the child Pod (zero webhook dependency) and uses AWS STS AssumeRoleWithWebIdentity.
+	IAMAuthTypeWebIdentity IAMAuthType = "WebIdentity"
+	// IAMAuthTypeSPIFFE mounts a SPIFFE CSI volume delivering a rotated JWT-SVID for
+	// AWS STS AssumeRoleWithWebIdentity via SPIRE OIDC federation.
+	IAMAuthTypeSPIFFE IAMAuthType = "SPIFFE"
+	// IAMAuthTypeRolesAnywhere runs an aws_signing_helper loopback sidecar backed by
+	// a SPIFFE CSI X.509-SVID socket for AWS IAM Roles Anywhere (private/cross-cloud).
+	IAMAuthTypeRolesAnywhere IAMAuthType = "RolesAnywhere"
+	// IAMAuthTypeStaticSecret mounts a pre-existing Secret in ack-system into the child
+	// Pod only (the umbrella manager never reads or caches Secrets).
+	IAMAuthTypeStaticSecret IAMAuthType = "StaticSecret"
+)
+
+// SPIFFEAuthConfig configures SPIRE OIDC JWT-SVID authentication for the child controller.
+// +kubebuilder:validation:MinProperties=1
+type SPIFFEAuthConfig struct {
+	// tokenPath is the path inside the container where the rotated JWT-SVID file is written.
 	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
+	TokenPath string `json:"tokenPath,omitempty"`
+
+	// csiDriver is the CSI driver name mounted into the child Pod.
+	// +optional
+	// +default="csi.spiffe.io"
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	CSIDriver string `json:"csiDriver,omitempty"`
+
+	// mountPath is the directory where the SPIFFE CSI volume is mounted.
+	// +optional
+	// +default="/run/spire/tokens"
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
+	MountPath string `json:"mountPath,omitempty"`
+}
+
+// RolesAnywhereAuthConfig configures AWS IAM Roles Anywhere backed by a SPIFFE X.509-SVID
+// workload socket and an aws_signing_helper loopback credential server sidecar.
+// +kubebuilder:validation:MinProperties=1
+type RolesAnywhereAuthConfig struct {
+	// trustAnchorARN is the AWS IAM Roles Anywhere TrustAnchor ARN.
+	// +required
+	// +kubebuilder:validation:MinLength=20
+	// +kubebuilder:validation:MaxLength=2048
+	// +kubebuilder:validation:XValidation:rule="self.matches('^arn:aws(-cn|-us-gov)?:rolesanywhere:[a-z0-9-]+:[0-9]{12}:trust-anchor/[A-Za-z0-9-]+$')",message="trustAnchorARN must be a valid IAM Roles Anywhere TrustAnchor ARN"
+	TrustAnchorARN string `json:"trustAnchorARN,omitempty"`
+
+	// profileARN is the AWS IAM Roles Anywhere Profile ARN.
+	// +required
+	// +kubebuilder:validation:MinLength=20
+	// +kubebuilder:validation:MaxLength=2048
+	// +kubebuilder:validation:XValidation:rule="self.matches('^arn:aws(-cn|-us-gov)?:rolesanywhere:[a-z0-9-]+:[0-9]{12}:profile/[A-Za-z0-9-]+$')",message="profileARN must be a valid IAM Roles Anywhere Profile ARN"
+	ProfileARN string `json:"profileARN,omitempty"`
+
+	// signingHelperImage is the container image providing aws_signing_helper.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
+	SigningHelperImage string `json:"signingHelperImage,omitempty"`
+
+	// csiDriver is the SPIFFE CSI driver name mounted into the signing helper sidecar.
+	// +optional
+	// +default="csi.spiffe.io"
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	CSIDriver string `json:"csiDriver,omitempty"`
+
+	// socketPath is the SPIFFE Workload API Unix domain socket path inside the sidecar.
+	// +optional
+	// +default="/run/spire/sockets/agent.sock"
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
+	SocketPath string `json:"socketPath,omitempty"`
+
+	// serverPort is the pod-local loopback port served by aws_signing_helper serve.
+	// +optional
+	// +default=9911
+	// +kubebuilder:validation:Minimum=1024
+	// +kubebuilder:validation:Maximum=65535
+	ServerPort int32 `json:"serverPort,omitempty"`
+}
+
+// StaticSecretAuthConfig mounts a pre-existing AWS shared credentials Secret from ack-system
+// directly into the child ACK controller Pod. The umbrella manager never reads the Secret.
+// +kubebuilder:validation:MinProperties=1
+type StaticSecretAuthConfig struct {
+	// secretName is the name of the pre-existing Secret in ack-system.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	SecretName string `json:"secretName,omitempty"`
+
+	// credentialsKey is the Secret data key containing the AWS shared credentials file.
+	// +optional
+	// +default="credentials"
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	CredentialsKey string `json:"credentialsKey,omitempty"`
+
+	// profile is the AWS shared credentials profile name (AWS_PROFILE).
+	// +optional
+	// +default="default"
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=128
+	Profile string `json:"profile,omitempty"`
+}
+
+// IAMConfig specifies how the managed ACK service controller authenticates to AWS.
+// The umbrella manager never holds, mints, or reads AWS credentials.
+// +kubebuilder:validation:MinProperties=1
+// +kubebuilder:validation:XValidation:rule="(has(self.authType) && self.authType == 'StaticSecret') || (has(self.roleARN) && size(self.roleARN) > 0)",message="iam.roleARN is required unless iam.authType is StaticSecret"
+// +kubebuilder:validation:XValidation:rule="!has(self.authType) || self.authType != 'SPIFFE' || has(self.spiffe)",message="iam.spiffe is required when iam.authType is SPIFFE"
+// +kubebuilder:validation:XValidation:rule="!has(self.authType) || self.authType != 'RolesAnywhere' || has(self.rolesAnywhere)",message="iam.rolesAnywhere is required when iam.authType is RolesAnywhere"
+// +kubebuilder:validation:XValidation:rule="!has(self.authType) || self.authType != 'StaticSecret' || has(self.staticSecret)",message="iam.staticSecret is required when iam.authType is StaticSecret"
+type IAMConfig struct {
+	// authType selects the AWS authentication mechanism (WebIdentity, SPIFFE, RolesAnywhere, or StaticSecret).
+	// Defaults to WebIdentity (direct projected ServiceAccountToken + STS AssumeRoleWithWebIdentity).
+	// +optional
+	// +default="WebIdentity"
+	AuthType IAMAuthType `json:"authType,omitempty"`
+
+	// roleARN is the AWS IAM role ARN assumed exclusively by this service's controller.
+	// Required for WebIdentity, SPIFFE, and RolesAnywhere auth modes.
+	// +optional
 	// +kubebuilder:validation:MinLength=20
 	// +kubebuilder:validation:MaxLength=2048
 	// +kubebuilder:validation:XValidation:rule="self.matches('^arn:aws(-cn|-us-gov)?:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$')",message="roleARN must be a valid AWS IAM role ARN"
 	RoleARN string `json:"roleARN,omitempty"`
 
-	// audience is the projected ServiceAccount token audience used for STS AssumeRoleWithWebIdentity.
+	// audience is the projected ServiceAccount token audience used for WebIdentity STS auth.
 	// Explicitly set to sts.amazonaws.com by default so OpenShift/ROSA does not project "openshift".
 	// +optional
 	// +default="sts.amazonaws.com"
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=256
 	Audience string `json:"audience,omitempty"`
+
+	// spiffe configures SPIRE OIDC JWT-SVID authentication when authType is SPIFFE.
+	// +optional
+	SPIFFE SPIFFEAuthConfig `json:"spiffe,omitzero"`
+
+	// rolesAnywhere configures AWS IAM Roles Anywhere with SPIFFE X.509-SVID when authType is RolesAnywhere.
+	// +optional
+	RolesAnywhere RolesAnywhereAuthConfig `json:"rolesAnywhere,omitzero"`
+
+	// staticSecret configures a pre-existing ack-system Secret mount when authType is StaticSecret.
+	// +optional
+	StaticSecret StaticSecretAuthConfig `json:"staticSecret,omitzero"`
 }
 
 // CRDManagementSpec configures how the umbrella manages the service's ACK CRDs.

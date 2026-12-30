@@ -21,6 +21,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,6 +53,17 @@ const (
 	DefaultCABundleKey   = "ca-bundle.crt"
 	caMountPath          = "/etc/pki/ca-trust/extracted/pem"
 	caBundleFile         = caMountPath + "/tls-ca-bundle.pem"
+	webIDTokenMountPath  = "/var/run/secrets/ack.cuppett.dev/serviceaccount"
+	webIDTokenFile       = webIDTokenMountPath + "/token"
+	staticCredsMountPath = "/var/run/secrets/ack.cuppett.dev/aws-credentials"
+	staticCredsFile      = staticCredsMountPath + "/credentials"
+	defaultSPIFFEDriver  = "csi.spiffe.io"
+	defaultSPIFFEMount   = "/run/spire/tokens"
+	defaultSPIFFESocket  = "/run/spire/sockets/agent.sock"
+	defaultRolesAnyPort  = int32(9911)
+	defaultStaticKey     = "credentials"
+	defaultStaticProfile = "default"
+	spiffeVolumeName     = "spiffe-workload-api"
 
 	ackSharedAPIGroup = "services.k8s.aws"
 	verbGet           = "get"
@@ -169,14 +181,24 @@ func ForControllerWithOptions(
 		audience = DefaultAudience
 	}
 
+	saAnnotations := map[string]string{}
+	authType := cr.Spec.IAM.AuthType
+	if authType == "" {
+		authType = ackv1alpha1.IAMAuthTypeWebIdentity
+	}
+	if authType == ackv1alpha1.IAMAuthTypeWebIdentity && cr.Spec.IAM.RoleARN != "" {
+		saAnnotations["eks.amazonaws.com/role-arn"] = cr.Spec.IAM.RoleARN
+		saAnnotations["eks.amazonaws.com/audience"] = audience
+	}
+	if len(saAnnotations) == 0 {
+		saAnnotations = nil
+	}
+
 	sa := &corev1.ServiceAccount{
-		Name:      baseName,
-		Namespace: namespace,
-		Labels:    copyMap(labels),
-		Annotations: map[string]string{
-			"eks.amazonaws.com/role-arn": cr.Spec.IAM.RoleARN,
-			"eks.amazonaws.com/audience": audience,
-		},
+		Name:        baseName,
+		Namespace:   namespace,
+		Labels:      copyMap(labels),
+		Annotations: saAnnotations,
 	}
 
 	var workload ackv1alpha1.WorkloadConfig
@@ -303,10 +325,18 @@ func ForControllerWithOptions(
 	trustedCACM, caVolumes, caMounts, caEnv := resolveTrustedCA(cr.Spec.Service, namespace, labels, workload.TrustedCABundle)
 	env = append(env, caEnv...)
 
+	iamEnv, iamVolumes, iamMounts, sidecarContainers := resolveIAMAuth(cr.Spec.IAM, audience)
+	env = append(env, iamEnv...)
+
+	podVolumes := append(caVolumes, iamVolumes...)
+	containerMounts := append(caMounts, iamMounts...)
+
 	hashInputs := copyMap(cmData)
 	hashInputs["HTTP_PROXY"] = effectiveProxy.HTTPProxy
 	hashInputs["HTTPS_PROXY"] = effectiveProxy.HTTPSProxy
 	hashInputs["NO_PROXY"] = effectiveProxy.NoProxy
+	hashInputs["IAM_AUTH_TYPE"] = string(authType)
+	hashInputs["IAM_ROLE_ARN"] = cr.Spec.IAM.RoleARN
 
 	resources := defaultResources()
 	if workload.Resources != nil {
@@ -413,14 +443,14 @@ func ForControllerWithOptions(
 					Affinity:                  affinity,
 					PriorityClassName:         workload.PriorityClassName,
 					TopologySpreadConstraints: spreadConstraints,
-					Volumes:                   caVolumes,
+					Volumes:                   podVolumes,
 					SecurityContext: &corev1.PodSecurityContext{
 						RunAsNonRoot: &runAsNonRoot,
 						SeccompProfile: &corev1.SeccompProfile{
 							Type: corev1.SeccompProfileTypeRuntimeDefault,
 						},
 					},
-					Containers: []corev1.Container{
+					Containers: append([]corev1.Container{
 						{
 							Name:    "controller",
 							Image:   entry.Image,
@@ -441,7 +471,7 @@ func ForControllerWithOptions(
 								"--lazy-bind-retry-interval", "$(LAZY_BIND_RETRY_INTERVAL)",
 							},
 							Env:          env,
-							VolumeMounts: caMounts,
+							VolumeMounts: containerMounts,
 							Ports: []corev1.ContainerPort{
 								{Name: metricsPortName, ContainerPort: 8080, Protocol: corev1.ProtocolTCP},
 							},
@@ -471,7 +501,7 @@ func ForControllerWithOptions(
 								},
 							},
 						},
-					},
+					}, sidecarContainers...),
 				},
 			},
 		},
@@ -761,6 +791,169 @@ func resolveTrustedCA(
 		{Name: "SSL_CERT_FILE", Value: caBundleFile},
 	}
 	return managedCM, volumes, mounts, caEnv
+}
+
+func resolveIAMAuth(
+	iam ackv1alpha1.IAMConfig,
+	audience string,
+) ([]corev1.EnvVar, []corev1.Volume, []corev1.VolumeMount, []corev1.Container) {
+	authType := iam.AuthType
+	if authType == "" {
+		authType = ackv1alpha1.IAMAuthTypeWebIdentity
+	}
+
+	switch authType {
+	case ackv1alpha1.IAMAuthTypeSPIFFE:
+		driver := iam.SPIFFE.CSIDriver
+		if driver == "" {
+			driver = defaultSPIFFEDriver
+		}
+		mountPath := iam.SPIFFE.MountPath
+		if mountPath == "" {
+			mountPath = defaultSPIFFEMount
+		}
+		readOnly := true
+		return []corev1.EnvVar{
+				{Name: "AWS_ROLE_ARN", Value: iam.RoleARN},
+				{Name: "AWS_WEB_IDENTITY_TOKEN_FILE", Value: iam.SPIFFE.TokenPath},
+				{Name: "AWS_STS_REGIONAL_ENDPOINTS", Value: "regional"},
+			},
+			[]corev1.Volume{
+				{
+					Name: spiffeVolumeName,
+					CSI: &corev1.CSIVolumeSource{
+						Driver:   driver,
+						ReadOnly: &readOnly,
+					},
+				},
+			},
+			[]corev1.VolumeMount{
+				{Name: spiffeVolumeName, MountPath: mountPath, ReadOnly: true},
+			},
+			nil
+
+	case ackv1alpha1.IAMAuthTypeRolesAnywhere:
+		driver := iam.RolesAnywhere.CSIDriver
+		if driver == "" {
+			driver = defaultSPIFFEDriver
+		}
+		socketPath := iam.RolesAnywhere.SocketPath
+		if socketPath == "" {
+			socketPath = defaultSPIFFESocket
+		}
+		port := iam.RolesAnywhere.ServerPort
+		if port == 0 {
+			port = defaultRolesAnyPort
+		}
+		readOnly := true
+		runAsNonRoot := true
+		allowPrivEsc := false
+		privileged := false
+		readOnlyFS := true
+		socketDir := path.Dir(socketPath)
+		sidecar := corev1.Container{
+			Name:  "roles-anywhere-helper",
+			Image: iam.RolesAnywhere.SigningHelperImage,
+			Args: []string{
+				"serve",
+				"--port", strconv.Itoa(int(port)),
+				"--trust-anchor-arn", iam.RolesAnywhere.TrustAnchorARN,
+				"--profile-arn", iam.RolesAnywhere.ProfileARN,
+				"--role-arn", iam.RoleARN,
+				"--spiffe-endpoint", "unix://" + socketPath,
+			},
+			VolumeMounts: []corev1.VolumeMount{
+				{Name: spiffeVolumeName, MountPath: socketDir, ReadOnly: true},
+			},
+			SecurityContext: &corev1.SecurityContext{
+				AllowPrivilegeEscalation: &allowPrivEsc,
+				Privileged:               &privileged,
+				RunAsNonRoot:             &runAsNonRoot,
+				ReadOnlyRootFilesystem:   &readOnlyFS,
+				Capabilities: &corev1.Capabilities{
+					Drop: []corev1.Capability{"ALL"},
+				},
+			},
+		}
+		return []corev1.EnvVar{
+				{
+					Name:  "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+					Value: fmt.Sprintf("http://127.0.0.1:%d/latest/meta-data/iam/security-credentials/", port),
+				},
+			},
+			[]corev1.Volume{
+				{
+					Name: spiffeVolumeName,
+					CSI: &corev1.CSIVolumeSource{
+						Driver:   driver,
+						ReadOnly: &readOnly,
+					},
+				},
+			},
+			nil,
+			[]corev1.Container{sidecar}
+
+	case ackv1alpha1.IAMAuthTypeStaticSecret:
+		key := iam.StaticSecret.CredentialsKey
+		if key == "" {
+			key = defaultStaticKey
+		}
+		profile := iam.StaticSecret.Profile
+		if profile == "" {
+			profile = defaultStaticProfile
+		}
+		mode := int32(0o400)
+		return []corev1.EnvVar{
+				{Name: "AWS_SHARED_CREDENTIALS_FILE", Value: staticCredsFile},
+				{Name: "AWS_PROFILE", Value: profile},
+			},
+			[]corev1.Volume{
+				{
+					Name: "aws-static-credentials",
+					Secret: &corev1.SecretVolumeSource{
+						SecretName:  iam.StaticSecret.SecretName,
+						DefaultMode: &mode,
+						Items: []corev1.KeyToPath{
+							{Key: key, Path: "credentials"},
+						},
+					},
+				},
+			},
+			[]corev1.VolumeMount{
+				{Name: "aws-static-credentials", MountPath: staticCredsMountPath, ReadOnly: true},
+			},
+			nil
+
+	default:
+		// Direct Kubernetes ServiceAccountToken projection works identically on KIND,
+		// vanilla K8s, GKE, AKS, EKS, and OpenShift with zero external webhook dependency.
+		exp := int64(3600)
+		return []corev1.EnvVar{
+				{Name: "AWS_ROLE_ARN", Value: iam.RoleARN},
+				{Name: "AWS_WEB_IDENTITY_TOKEN_FILE", Value: webIDTokenFile},
+				{Name: "AWS_STS_REGIONAL_ENDPOINTS", Value: "regional"},
+			},
+			[]corev1.Volume{
+				{
+					Name: "ack-aws-iam-token",
+					Projected: &corev1.ProjectedVolumeSource{
+						Sources: []corev1.VolumeProjection{
+							{
+								ServiceAccountToken: &corev1.ServiceAccountTokenProjection{
+									Audience:          audience,
+									ExpirationSeconds: &exp,
+									Path:              "token",
+								},
+							},
+						},
+					},
+				},
+			},
+			[]corev1.VolumeMount{
+				{Name: "ack-aws-iam-token", MountPath: webIDTokenMountPath, ReadOnly: true},
+			},
+			nil
+	}
 }
 
 func deepCopyRules(rules []rbacv1.PolicyRule) []rbacv1.PolicyRule {
