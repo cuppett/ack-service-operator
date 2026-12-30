@@ -169,6 +169,17 @@ type TrustedCABundleConfig struct {
 	Key string `json:"key,omitempty"`
 }
 
+// MetricsConfig configures Prometheus observability resources for the child ACK controller.
+// +kubebuilder:validation:MinProperties=1
+type MetricsConfig struct {
+	// serviceMonitor creates a monitoring.coreos.com/v1 ServiceMonitor in ack-system
+	// targeting the managed controller's metrics Service (gracefully skipped if the
+	// Prometheus Operator ServiceMonitor CRD is not installed).
+	// +optional
+	// +default="Disabled"
+	ServiceMonitor FeatureState `json:"serviceMonitor,omitempty"`
+}
+
 // WorkloadConfig carries optional tuning and ACK runtime flags for the child controller Deployment.
 // +kubebuilder:validation:XValidation:rule="!has(self.replicas) || self.replicas <= 1 || (has(self.leaderElection) && self.leaderElection == 'Enabled')",message="workload.leaderElection must be Enabled when workload.replicas > 1"
 type WorkloadConfig struct {
@@ -277,6 +288,10 @@ type WorkloadConfig struct {
 	// trustedCABundle mounts a corporate or OpenShift-injected CA bundle into the child controller.
 	// +optional
 	TrustedCABundle TrustedCABundleConfig `json:"trustedCABundle,omitzero"`
+
+	// metrics configures optional Prometheus ServiceMonitor creation for the child controller.
+	// +optional
+	Metrics MetricsConfig `json:"metrics,omitzero"`
 }
 
 // ACKServiceControllerSpec defines the desired state of a managed ACK service controller.

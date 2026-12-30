@@ -60,6 +60,7 @@ func BuildCacheOptions(controllersNamespace string) (cache.Options, *client.Cach
 		ReaderFailOnMissingInformer: true,
 		ByObject: map[client.Object]cache.ByObject{
 			&appsv1.Deployment{}:            managedInControllersNS,
+			&corev1.Service{}:               managedInControllersNS,
 			&policyv1.PodDisruptionBudget{}: managedInControllersNS,
 			&corev1.ServiceAccount{}:        managedInControllersNS,
 			&corev1.ConfigMap{}:             managedInControllersNS,

@@ -1110,6 +1110,22 @@ spec:
                     maximum: 32
                     minimum: 1
                     type: integer
+                  metrics:
+                    description: metrics configures optional Prometheus ServiceMonitor
+                      creation for the child controller.
+                    minProperties: 1
+                    properties:
+                      serviceMonitor:
+                        default: Disabled
+                        description: |-
+                          serviceMonitor creates a monitoring.coreos.com/v1 ServiceMonitor in ack-system
+                          targeting the managed controller's metrics Service (gracefully skipped if the
+                          Prometheus Operator ServiceMonitor CRD is not installed).
+                        enum:
+                        - Enabled
+                        - Disabled
+                        type: string
+                    type: object
                   nodeSelector:
                     additionalProperties:
                       type: string

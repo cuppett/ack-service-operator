@@ -30,6 +30,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -354,6 +355,21 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		return fmt.Errorf("reconcile Deployment %s: %w", dep.Name, err)
 	}
 
+	svc := &corev1.Service{Name: b.MetricsService.Name, Namespace: b.MetricsService.Namespace}
+	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, svc, func() error {
+		svc.Labels = b.MetricsService.Labels
+		svc.Spec.Type = b.MetricsService.Spec.Type
+		svc.Spec.Selector = b.MetricsService.Spec.Selector
+		svc.Spec.Ports = b.MetricsService.Spec.Ports
+		return controllerutil.SetControllerReference(cr, svc, r.Scheme)
+	}); err != nil {
+		return fmt.Errorf("reconcile metrics Service %s: %w", svc.Name, err)
+	}
+
+	if err := r.reconcileServiceMonitor(ctx, cr, b); err != nil {
+		return err
+	}
+
 	if b.PodDisruptionBudget != nil {
 		pdb := &policyv1.PodDisruptionBudget{
 			Name:      b.PodDisruptionBudget.Name,
@@ -379,6 +395,37 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 	return nil
 }
 
+func (r *ACKServiceControllerReconciler) reconcileServiceMonitor(
+	ctx context.Context,
+	cr *ackv1alpha1.ACKServiceController,
+	b *render.Bundle,
+) error {
+	if b.ServiceMonitor != nil {
+		sm := &unstructured.Unstructured{}
+		sm.SetGroupVersionKind(render.ServiceMonitorGVK)
+		sm.SetName(b.ServiceMonitor.GetName())
+		sm.SetNamespace(b.ServiceMonitor.GetNamespace())
+		_, err := controllerutil.CreateOrUpdate(ctx, r.Client, sm, func() error {
+			sm.SetLabels(b.ServiceMonitor.GetLabels())
+			sm.Object["spec"] = b.ServiceMonitor.Object["spec"]
+			return controllerutil.SetControllerReference(cr, sm, r.Scheme)
+		})
+		if err != nil && !apimeta.IsNoMatchError(err) {
+			return fmt.Errorf("reconcile ServiceMonitor %s: %w", sm.GetName(), err)
+		}
+		return nil
+	}
+
+	staleSM := &unstructured.Unstructured{}
+	staleSM.SetGroupVersionKind(render.ServiceMonitorGVK)
+	staleSM.SetName(b.Deployment.Name)
+	staleSM.SetNamespace(b.Deployment.Namespace)
+	if err := r.Delete(ctx, staleSM); err != nil && !apierrors.IsNotFound(err) && !apimeta.IsNoMatchError(err) {
+		return fmt.Errorf("delete stale ServiceMonitor %s: %w", staleSM.GetName(), err)
+	}
+	return nil
+}
+
 func desiredActiveReplicas(cr *ackv1alpha1.ACKServiceController) int32 {
 	if cr.Spec.Workload != nil && cr.Spec.Workload.Replicas >= 1 {
 		return cr.Spec.Workload.Replicas
@@ -397,8 +444,17 @@ func (r *ACKServiceControllerReconciler) reconcileDelete(ctx context.Context, cr
 	cmName := render.ConfigMapName(cr.Spec.Service)
 
 	targetNS := r.targetNamespace()
+	staleSM := &unstructured.Unstructured{}
+	staleSM.SetGroupVersionKind(render.ServiceMonitorGVK)
+	staleSM.SetName(baseName)
+	staleSM.SetNamespace(targetNS)
+	if err := r.Delete(ctx, staleSM); err != nil && !apierrors.IsNotFound(err) && !apimeta.IsNoMatchError(err) {
+		return ctrl.Result{}, err
+	}
+
 	toDelete := []client.Object{
 		&policyv1.PodDisruptionBudget{Name: baseName, Namespace: targetNS},
+		&corev1.Service{Name: render.MetricsServiceName(cr.Spec.Service), Namespace: targetNS},
 		&appsv1.Deployment{Name: baseName, Namespace: targetNS},
 		&rbacv1.ClusterRoleBinding{Name: baseName},
 		&rbacv1.ClusterRole{Name: baseName},
@@ -438,6 +494,7 @@ func (r *ACKServiceControllerReconciler) SetupWithManager(mgr ctrl.Manager) erro
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&ackv1alpha1.ACKServiceController{}).
 		Owns(&appsv1.Deployment{}).
+		Owns(&corev1.Service{}).
 		Owns(&policyv1.PodDisruptionBudget{}).
 		Owns(&corev1.ServiceAccount{}).
 		Owns(&corev1.ConfigMap{}).

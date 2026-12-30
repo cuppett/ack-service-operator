@@ -31,6 +31,8 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	ackv1alpha1 "github.com/cuppett/ack-service-operator/api/v1alpha1"
@@ -53,6 +55,7 @@ const (
 
 	ackSharedAPIGroup = "services.k8s.aws"
 	verbGet           = "get"
+	metricsPortName   = "http"
 )
 
 // ProxyEnv carries proxy settings inherited from the manager pod's environment.
@@ -79,7 +82,22 @@ type Bundle struct {
 	TenantEditorClusterRole *rbacv1.ClusterRole
 	TenantViewerClusterRole *rbacv1.ClusterRole
 	Deployment              *appsv1.Deployment
+	MetricsService          *corev1.Service
+	ServiceMonitor          *unstructured.Unstructured
 	PodDisruptionBudget     *policyv1.PodDisruptionBudget
+}
+
+// ServiceMonitorGVK identifies Prometheus Operator's ServiceMonitor resource without
+// adding a heavy Go module dependency.
+var ServiceMonitorGVK = schema.GroupVersionKind{
+	Group:   "monitoring.coreos.com",
+	Version: "v1",
+	Kind:    "ServiceMonitor",
+}
+
+// MetricsServiceName returns the deterministic ClusterIP metrics Service name for a service.
+func MetricsServiceName(service string) string {
+	return fmt.Sprintf("ack-%s-managed-metrics", service)
 }
 
 // TrustedCAConfigMapName returns the deterministic ConfigMap name for an
@@ -425,7 +443,7 @@ func ForControllerWithOptions(
 							Env:          env,
 							VolumeMounts: caMounts,
 							Ports: []corev1.ContainerPort{
-								{Name: "http", ContainerPort: 8080, Protocol: corev1.ProtocolTCP},
+								{Name: metricsPortName, ContainerPort: 8080, Protocol: corev1.ProtocolTCP},
 							},
 							LivenessProbe: &corev1.Probe{
 								HTTPGet: &corev1.HTTPGetAction{
@@ -459,6 +477,49 @@ func ForControllerWithOptions(
 		},
 	}
 
+	metricsSvc := &corev1.Service{
+		Name:      MetricsServiceName(cr.Spec.Service),
+		Namespace: namespace,
+		Labels:    copyMap(labels),
+		Spec: corev1.ServiceSpec{
+			Type:     corev1.ServiceTypeClusterIP,
+			Selector: copyMap(selectorLabels),
+			Ports: []corev1.ServicePort{
+				{
+					Name:       metricsPortName,
+					Protocol:   corev1.ProtocolTCP,
+					Port:       8080,
+					TargetPort: intstr.FromString(metricsPortName),
+				},
+			},
+		},
+	}
+
+	var serviceMonitor *unstructured.Unstructured
+	if workload.Metrics.ServiceMonitor == ackv1alpha1.FeatureStateEnabled {
+		sm := &unstructured.Unstructured{}
+		sm.SetGroupVersionKind(ServiceMonitorGVK)
+		sm.SetName(baseName)
+		sm.SetNamespace(namespace)
+		sm.SetLabels(copyMap(labels))
+		sm.Object["spec"] = map[string]any{
+			"selector": map[string]any{
+				"matchLabels": map[string]any{
+					ServiceLabel:           cr.Spec.Service,
+					overlap.ManagedByLabel: ManagedByValue,
+				},
+			},
+			"endpoints": []any{
+				map[string]any{
+					"port":     metricsPortName,
+					"path":     "/metrics",
+					"interval": "30s",
+				},
+			},
+		}
+		serviceMonitor = sm
+	}
+
 	tenantEditor, tenantViewer := renderTenantRoles(cr, entry, labels)
 
 	return &Bundle{
@@ -472,6 +533,8 @@ func ForControllerWithOptions(
 		TenantEditorClusterRole: tenantEditor,
 		TenantViewerClusterRole: tenantViewer,
 		Deployment:              dep,
+		MetricsService:          metricsSvc,
+		ServiceMonitor:          serviceMonitor,
 		PodDisruptionBudget:     pdb,
 	}
 }

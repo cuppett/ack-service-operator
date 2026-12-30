@@ -429,3 +429,41 @@ func TestSchedulingAndRuntimeKnobsPreserveProtectedMetadata(t *testing.T) {
 		t.Errorf("podAnnotations merged improperly or allowed SCC spoof: %+v", tpl.Annotations)
 	}
 }
+
+func TestMetricsServiceAndOptionalServiceMonitor(t *testing.T) {
+	lf, err := lockfile.Load()
+	if err != nil {
+		t.Fatalf("load lockfile: %v", err)
+	}
+	s3Entry, _ := lf.Lookup("s3")
+	cr := &ackv1alpha1.ACKServiceController{
+		Name: "s3",
+		Spec: ackv1alpha1.ACKServiceControllerSpec{
+			Service: "s3",
+			Mode:    ackv1alpha1.ActivationModeActive,
+			Region:  testRegion,
+			IAM:     ackv1alpha1.IAMConfig{RoleARN: testS3RoleARN},
+		},
+	}
+
+	bDefault := ForController(cr, s3Entry, "ack-system", 1)
+	if bDefault.MetricsService == nil || bDefault.MetricsService.Name != MetricsServiceName("s3") ||
+		len(bDefault.MetricsService.Spec.Ports) != 1 || bDefault.MetricsService.Spec.Ports[0].Port != 8080 {
+		t.Fatalf("expected ClusterIP metrics Service on port 8080, got %+v", bDefault.MetricsService)
+	}
+	if bDefault.ServiceMonitor != nil {
+		t.Errorf("expected nil ServiceMonitor when metrics.serviceMonitor is Disabled")
+	}
+
+	smCR := cr.DeepCopy()
+	smCR.Spec.Workload = &ackv1alpha1.WorkloadConfig{
+		Metrics: ackv1alpha1.MetricsConfig{
+			ServiceMonitor: ackv1alpha1.FeatureStateEnabled,
+		},
+	}
+	bSM := ForController(smCR, s3Entry, "ack-system", 1)
+	if bSM.ServiceMonitor == nil || bSM.ServiceMonitor.GetKind() != "ServiceMonitor" ||
+		bSM.ServiceMonitor.GetAPIVersion() != "monitoring.coreos.com/v1" {
+		t.Fatalf("expected monitoring.coreos.com/v1 ServiceMonitor, got %+v", bSM.ServiceMonitor)
+	}
+}
