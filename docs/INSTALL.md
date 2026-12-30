@@ -162,7 +162,7 @@ Then grant the controller's base IAM role `sts:AssumeRole` on target-account IAM
 ### Proxy & Corporate / OpenShift Trusted CA Bundles
 
 - **Proxy:** `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` set on the manager Deployment (including OpenShift OLM Subscription proxy injection) are inherited by all child controllers automatically. Override per service under `spec.workload.proxy`.
-- **Trusted CA (`AWS_CA_BUNDLE`):** Set `spec.workload.trustedCABundle.injectOpenShiftTrustedCA: Enabled` (creates an OpenShift CNO-injected CA ConfigMap in `ack-system`) or reference a pre-existing ConfigMap via `spec.workload.trustedCABundle.configMapName`.
+- **Trusted CA (`AWS_CA_BUNDLE`):** Set `spec.workload.trustedCABundle.sourceType: OpenShiftInjected` (creates an OpenShift CNO-injected CA ConfigMap in `ack-system`) or `sourceType: ConfigMap` with `configMapName` to mount a pre-existing ConfigMap in `ack-system`.
 
 ### Infra-Node Scheduling, Concurrency, & Per-Service Version Pinning
 

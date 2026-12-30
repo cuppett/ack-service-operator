@@ -208,20 +208,22 @@ type StaticSecretAuthConfig struct {
 
 // IAMConfig specifies how the managed ACK service controller authenticates to AWS.
 // The umbrella manager never holds, mints, or reads AWS credentials.
+// +union
 // +kubebuilder:validation:MinProperties=1
-// +kubebuilder:validation:XValidation:rule="(has(self.authType) && self.authType == 'StaticSecret') || (has(self.roleARN) && size(self.roleARN) > 0)",message="iam.roleARN is required unless iam.authType is StaticSecret"
-// +kubebuilder:validation:XValidation:rule="!has(self.authType) || self.authType != 'SPIFFE' || has(self.spiffe)",message="iam.spiffe is required when iam.authType is SPIFFE"
-// +kubebuilder:validation:XValidation:rule="!has(self.authType) || self.authType != 'RolesAnywhere' || has(self.rolesAnywhere)",message="iam.rolesAnywhere is required when iam.authType is RolesAnywhere"
-// +kubebuilder:validation:XValidation:rule="!has(self.authType) || self.authType != 'StaticSecret' || has(self.staticSecret)",message="iam.staticSecret is required when iam.authType is StaticSecret"
+// +kubebuilder:validation:XValidation:rule="(has(self.authType) && self.authType == 'StaticSecret') ? !has(self.roleARN) : (has(self.roleARN) && size(self.roleARN) > 0)",message="iam.roleARN is required for WebIdentity, SPIFFE, and RolesAnywhere, and forbidden for StaticSecret"
+// +kubebuilder:validation:XValidation:rule="(has(self.authType) && self.authType == 'SPIFFE') ? has(self.spiffe) : !has(self.spiffe)",message="iam.spiffe must be set if and only if iam.authType is SPIFFE"
+// +kubebuilder:validation:XValidation:rule="(has(self.authType) && self.authType == 'RolesAnywhere') ? has(self.rolesAnywhere) : !has(self.rolesAnywhere)",message="iam.rolesAnywhere must be set if and only if iam.authType is RolesAnywhere"
+// +kubebuilder:validation:XValidation:rule="(has(self.authType) && self.authType == 'StaticSecret') ? has(self.staticSecret) : !has(self.staticSecret)",message="iam.staticSecret must be set if and only if iam.authType is StaticSecret"
 type IAMConfig struct {
 	// authType selects the AWS authentication mechanism (WebIdentity, SPIFFE, RolesAnywhere, or StaticSecret).
 	// Defaults to WebIdentity (direct projected ServiceAccountToken + STS AssumeRoleWithWebIdentity).
+	// +unionDiscriminator
 	// +optional
 	// +default="WebIdentity"
 	AuthType IAMAuthType `json:"authType,omitempty"`
 
 	// roleARN is the AWS IAM role ARN assumed exclusively by this service's controller.
-	// Required for WebIdentity, SPIFFE, and RolesAnywhere auth modes.
+	// Required for WebIdentity, SPIFFE, and RolesAnywhere auth modes; forbidden for StaticSecret.
 	// +optional
 	// +kubebuilder:validation:MinLength=20
 	// +kubebuilder:validation:MaxLength=2048
@@ -237,14 +239,17 @@ type IAMConfig struct {
 	Audience string `json:"audience,omitempty"`
 
 	// spiffe configures SPIRE OIDC JWT-SVID authentication when authType is SPIFFE.
+	// +unionMember
 	// +optional
 	SPIFFE SPIFFEAuthConfig `json:"spiffe,omitzero"`
 
 	// rolesAnywhere configures AWS IAM Roles Anywhere with SPIFFE X.509-SVID when authType is RolesAnywhere.
+	// +unionMember
 	// +optional
 	RolesAnywhere RolesAnywhereAuthConfig `json:"rolesAnywhere,omitzero"`
 
 	// staticSecret configures a pre-existing ack-system Secret mount when authType is StaticSecret.
+	// +unionMember
 	// +optional
 	StaticSecret StaticSecretAuthConfig `json:"staticSecret,omitzero"`
 }
@@ -281,19 +286,34 @@ type ProxyConfig struct {
 	NoProxy string `json:"noProxy,omitempty"`
 }
 
+// TrustedCABundleSourceType selects the source of a custom CA bundle mounted into
+// the managed ACK controller.
+// +kubebuilder:validation:Enum=OpenShiftInjected;ConfigMap
+type TrustedCABundleSourceType string
+
+const (
+	// TrustedCABundleSourceOpenShiftInjected creates a managed ConfigMap in ack-system
+	// labeled config.openshift.io/inject-trusted-cabundle=true so OpenShift automatically
+	// populates and rotates ca-bundle.crt.
+	TrustedCABundleSourceOpenShiftInjected TrustedCABundleSourceType = "OpenShiftInjected"
+	// TrustedCABundleSourceConfigMap mounts a pre-existing ConfigMap in ack-system.
+	TrustedCABundleSourceConfigMap TrustedCABundleSourceType = "ConfigMap"
+)
+
 // TrustedCABundleConfig mounts a custom or OpenShift-injected CA certificate bundle
 // into the child ACK controller container and sets AWS_CA_BUNDLE and SSL_CERT_FILE.
-// +kubebuilder:validation:MinProperties=1
-// +kubebuilder:validation:XValidation:rule="!(has(self.injectOpenShiftTrustedCA) && self.injectOpenShiftTrustedCA == 'Enabled' && has(self.configMapName))",message="injectOpenShiftTrustedCA and configMapName are mutually exclusive"
+// +union
+// +kubebuilder:validation:XValidation:rule="self.sourceType == 'ConfigMap' ? (has(self.configMapName) && size(self.configMapName) > 0) : !has(self.configMapName)",message="configMapName must be set if and only if sourceType is ConfigMap"
 type TrustedCABundleConfig struct {
-	// injectOpenShiftTrustedCA creates a managed ConfigMap in ack-system labeled
-	// config.openshift.io/inject-trusted-cabundle=true so OpenShift automatically
-	// populates and rotates the cluster's trusted CA bundle (ca-bundle.crt).
-	// +optional
-	// +default="Disabled"
-	InjectOpenShiftTrustedCA FeatureState `json:"injectOpenShiftTrustedCA,omitempty"`
+	// sourceType selects whether OpenShift injects the cluster's trusted CA bundle
+	// (OpenShiftInjected) or a pre-existing ConfigMap in ack-system is mounted (ConfigMap).
+	// +unionDiscriminator
+	// +required
+	SourceType TrustedCABundleSourceType `json:"sourceType,omitempty"`
 
 	// configMapName references a pre-existing ConfigMap in ack-system containing a PEM CA bundle.
+	// Required when sourceType is ConfigMap; forbidden when sourceType is OpenShiftInjected.
+	// +unionMember
 	// +optional
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
@@ -366,6 +386,7 @@ type WorkloadConfig struct {
 	// +optional
 	// +kubebuilder:validation:MinProperties=1
 	// +kubebuilder:validation:MaxProperties=32
+	// +kubebuilder:validation:XValidation:rule="self.all(k, size(k) >= 1 && size(k) <= 253 && size(self[k]) <= 4096)",message="podAnnotations keys must be 1-253 chars and values <= 4096 chars"
 	PodAnnotations map[string]string `json:"podAnnotations,omitempty"`
 
 	// podLabels adds extra labels to the child controller Pod template.
@@ -373,6 +394,7 @@ type WorkloadConfig struct {
 	// +optional
 	// +kubebuilder:validation:MinProperties=1
 	// +kubebuilder:validation:MaxProperties=32
+	// +kubebuilder:validation:XValidation:rule="self.all(k, size(k) >= 1 && size(k) <= 253 && size(self[k]) <= 63)",message="podLabels keys must be 1-253 chars and values <= 63 chars"
 	PodLabels map[string]string `json:"podLabels,omitempty"`
 
 	// maxConcurrentSyncs sets RECONCILE_DEFAULT_MAX_CONCURRENT_SYNCS for the child ACK controller.

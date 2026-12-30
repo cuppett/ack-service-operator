@@ -757,8 +757,8 @@ func resolveTrustedCA(
 	}
 	var cmName string
 	var managedCM *corev1.ConfigMap
-	switch {
-	case cfg.InjectOpenShiftTrustedCA == ackv1alpha1.FeatureStateEnabled:
+	switch cfg.SourceType {
+	case ackv1alpha1.TrustedCABundleSourceOpenShiftInjected:
 		cmName = TrustedCAConfigMapName(service)
 		caLabels := copyMap(labels)
 		caLabels[OpenShiftInjectCALbl] = "true"
@@ -767,7 +767,10 @@ func resolveTrustedCA(
 			Namespace: namespace,
 			Labels:    caLabels,
 		}
-	case cfg.ConfigMapName != "":
+	case ackv1alpha1.TrustedCABundleSourceConfigMap:
+		if cfg.ConfigMapName == "" {
+			return nil, nil, nil, nil
+		}
 		cmName = cfg.ConfigMapName
 	default:
 		return nil, nil, nil, nil

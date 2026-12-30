@@ -322,7 +322,7 @@ func TestProxyInheritanceOverrideAndTrustedCA(t *testing.T) {
 					HTTPSProxy: "http://svc-override.corp:8443",
 				},
 				TrustedCABundle: ackv1alpha1.TrustedCABundleConfig{
-					InjectOpenShiftTrustedCA: ackv1alpha1.FeatureStateEnabled,
+					SourceType: ackv1alpha1.TrustedCABundleSourceOpenShiftInjected,
 				},
 			},
 		},
@@ -364,6 +364,7 @@ func TestProxyInheritanceOverrideAndTrustedCA(t *testing.T) {
 	// Explicit ConfigMap ref mode must NOT create a managed OpenShift CA ConfigMap.
 	explicitCR := cr.DeepCopy()
 	explicitCR.Spec.Workload.TrustedCABundle = ackv1alpha1.TrustedCABundleConfig{
+		SourceType:    ackv1alpha1.TrustedCABundleSourceConfigMap,
 		ConfigMapName: "corp-root-ca",
 		Key:           "corp.pem",
 	}
