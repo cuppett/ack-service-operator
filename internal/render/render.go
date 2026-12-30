@@ -118,11 +118,15 @@ func ForController(
 		},
 	}
 
-	logLevel := cr.Spec.Workload.LogLevel
+	var workload ackv1alpha1.WorkloadConfig
+	if cr.Spec.Workload != nil {
+		workload = *cr.Spec.Workload
+	}
+	logLevel := string(workload.LogLevel)
 	if logLevel == "" {
 		logLevel = DefaultLogLevel
 	}
-	featureGates := cr.Spec.Workload.FeatureGates
+	featureGates := workload.FeatureGates
 	if featureGates == "" {
 		featureGates = DefaultFeatureGt
 	}
@@ -130,16 +134,16 @@ func ForController(
 
 	cmData := map[string]string{
 		"AWS_REGION":                             cr.Spec.Region,
-		"AWS_ENDPOINT_URL":                       cr.Spec.Workload.EndpointURL,
+		"AWS_ENDPOINT_URL":                       workload.EndpointURL,
 		"ACK_ENABLE_DEVELOPMENT_LOGGING":         "false",
 		"ACK_LOG_LEVEL":                          logLevel,
-		"ACK_RESOURCE_TAGS":                      cr.Spec.Workload.ResourceTags,
+		"ACK_RESOURCE_TAGS":                      workload.ResourceTags,
 		"ACK_WATCH_NAMESPACE":                    watchNS,
-		"ENABLE_LEADER_ELECTION":                 strconv.FormatBool(cr.Spec.Workload.EnableLeaderElection),
+		"ENABLE_LEADER_ELECTION":                 strconv.FormatBool(workload.LeaderElection == ackv1alpha1.FeatureStateEnabled),
 		"LEADER_ELECTION_NAMESPACE":              namespace,
 		"RECONCILE_DEFAULT_MAX_CONCURRENT_SYNCS": "1",
 		"FEATURE_GATES":                          featureGates,
-		"ENABLE_CARM":                            strconv.FormatBool(cr.Spec.Workload.EnableCARM),
+		"ENABLE_CARM":                            strconv.FormatBool(workload.CARM == ackv1alpha1.FeatureStateEnabled),
 		"LAZY_BIND_RECONCILERS":                  "false",
 		"LAZY_BIND_RETRY_INTERVAL":               "10s",
 	}
@@ -241,8 +245,8 @@ func ForController(
 	})
 
 	resources := defaultResources()
-	if cr.Spec.Workload.Resources != nil {
-		resources = *cr.Spec.Workload.Resources.DeepCopy()
+	if workload.Resources != nil {
+		resources = *workload.Resources.DeepCopy()
 	}
 
 	runAsNonRoot := true
@@ -276,7 +280,7 @@ func ForController(
 				},
 				Spec: corev1.PodSpec{
 					ServiceAccountName: baseName,
-					NodeSelector:       copyMap(cr.Spec.Workload.NodeSelector),
+					NodeSelector:       copyMap(workload.NodeSelector),
 					SecurityContext: &corev1.PodSecurityContext{
 						RunAsNonRoot: &runAsNonRoot,
 						SeccompProfile: &corev1.SeccompProfile{

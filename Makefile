@@ -106,6 +106,10 @@ lint-fix: golangci-lint ## Run golangci-lint linter and perform fixes
 lint-config: golangci-lint ## Verify golangci-lint linter configuration
 	"$(GOLANGCI_LINT)" config verify
 
+.PHONY: lint-api
+lint-api: kube-api-linter ## Lint API types against OpenShift API conventions (kube-api-linter).
+	"$(KAL)" run --config .golangci-kal.yaml ./api/...
+
 ##@ Build
 
 .PHONY: build
@@ -196,6 +200,7 @@ KUSTOMIZE ?= $(LOCALBIN)/kustomize
 CONTROLLER_GEN ?= $(LOCALBIN)/controller-gen
 ENVTEST ?= $(LOCALBIN)/setup-envtest
 GOLANGCI_LINT = $(LOCALBIN)/golangci-lint
+KAL ?= $(LOCALBIN)/kube-api-linter
 
 ## Tool Versions
 KUSTOMIZE_VERSION ?= v5.8.1
@@ -212,6 +217,7 @@ ENVTEST_K8S_VERSION ?= $(shell v='$(call gomodver,k8s.io/api)'; \
   printf '%s\n' "$$v" | sed -E 's/^v?[0-9]+\.([0-9]+).*/1.\1/')
 
 GOLANGCI_LINT_VERSION ?= v2.13.1
+KAL_VERSION ?= v0.0.0-20261030144752-d90122c89087
 .PHONY: kustomize
 kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.
 $(KUSTOMIZE): $(LOCALBIN)
@@ -244,6 +250,12 @@ $(GOLANGCI_LINT): $(LOCALBIN)
 		$(GOLANGCI_LINT) custom --destination $(LOCALBIN) --name golangci-lint-custom && \
 		mv -f $(LOCALBIN)/golangci-lint-custom $(GOLANGCI_LINT); \
 	} || true
+
+.PHONY: kube-api-linter
+kube-api-linter: $(KAL) ## Download kube-api-linter locally if necessary.
+$(KAL): $(LOCALBIN)
+	test -s "$(KAL)" || { GOBIN="$(LOCALBIN)" go install sigs.k8s.io/kube-api-linter/cmd/golangci-lint-kube-api-linter@$(KAL_VERSION); \
+		ln -sf "$(LOCALBIN)/golangci-lint-kube-api-linter" "$(KAL)"; }
 
 # go-install-tool will 'go install' any package with custom target and name of binary, if it doesn't exist
 # $1 - target path with name of binary

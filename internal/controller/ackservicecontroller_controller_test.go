@@ -104,7 +104,10 @@ var _ = Describe("ACKServiceController Controller", func() {
 
 		var got ackv1alpha1.ACKServiceController
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "s3"}, &got)).To(Succeed())
-		Expect(got.Status.Phase).To(Equal(ackv1alpha1.ControllerPhaseStaged))
+		readyCond := apimeta.FindStatusCondition(got.Status.Conditions, ackv1alpha1.ConditionReady)
+		Expect(readyCond).NotTo(BeNil())
+		Expect(readyCond.Status).To(Equal(metav1.ConditionTrue))
+		Expect(readyCond.Reason).To(Equal("Staged"))
 		Expect(got.Status.ResolvedVersion).To(Equal("1.17.0"))
 		Expect(got.Status.AppliedCRDs).To(ContainElements(
 			"buckets.s3.services.k8s.aws",
@@ -153,7 +156,10 @@ var _ = Describe("ACKServiceController Controller", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "s3"}, &got)).To(Succeed())
-		Expect(got.Status.Phase).To(Equal(ackv1alpha1.ControllerPhaseBlocked))
+		readyCond = apimeta.FindStatusCondition(got.Status.Conditions, ackv1alpha1.ConditionReady)
+		Expect(readyCond).NotTo(BeNil())
+		Expect(readyCond.Status).To(Equal(metav1.ConditionFalse))
+		Expect(readyCond.Reason).To(Equal("Blocked"))
 		Expect(got.Status.BlockingReason).To(ContainSubstring("legacy Deployment"))
 		cond := apimeta.FindStatusCondition(got.Status.Conditions, ackv1alpha1.ConditionOverlapClear)
 		Expect(cond).NotTo(BeNil())
@@ -171,7 +177,9 @@ var _ = Describe("ACKServiceController Controller", func() {
 		Expect(*dep.Spec.Replicas).To(Equal(int32(1)))
 
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "s3"}, &got)).To(Succeed())
-		Expect(got.Status.Phase).To(Equal(ackv1alpha1.ControllerPhaseStarting))
+		readyCond = apimeta.FindStatusCondition(got.Status.Conditions, ackv1alpha1.ConditionReady)
+		Expect(readyCond).NotTo(BeNil())
+		Expect(readyCond.Reason).To(Equal("Starting"))
 		Expect(got.Status.BlockingReason).To(BeEmpty())
 
 		By("deleting ACKServiceController removes child Deployment but preserves CRDs")
@@ -210,7 +218,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 				Mode:    ackv1alpha1.ActivationModeStaged,
 				Region:  "us-east-2",
 				IAM:     ackv1alpha1.IAMConfig{RoleARN: "arn:aws:iam::641875867446:role/ack-test-sqs"},
-				CRDManagement: ackv1alpha1.CRDManagementSpec{
+				CRDManagement: &ackv1alpha1.CRDManagementSpec{
 					Mode: ackv1alpha1.CRDManagementModeNone,
 				},
 			},

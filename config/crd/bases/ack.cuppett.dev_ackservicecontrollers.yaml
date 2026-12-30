@@ -23,8 +23,11 @@ spec:
     - jsonPath: .spec.mode
       name: Mode
       type: string
-    - jsonPath: .status.phase
-      name: Phase
+    - jsonPath: .status.conditions[?(@.type=='Ready')].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=='Ready')].reason
+      name: Reason
       type: string
     - jsonPath: .status.resolvedVersion
       name: Version
@@ -82,14 +85,19 @@ spec:
                     description: |-
                       audience is the projected ServiceAccount token audience used for STS AssumeRoleWithWebIdentity.
                       Explicitly set to sts.amazonaws.com by default so OpenShift/ROSA does not project "openshift".
+                    maxLength: 256
                     minLength: 1
                     type: string
                   roleARN:
                     description: |-
                       roleARN is the AWS IAM role ARN assumed exclusively by this service's controller.
                       The umbrella operator never creates or modifies IAM roles.
-                    pattern: ^arn:aws(-cn|-us-gov)?:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$
+                    maxLength: 2048
+                    minLength: 20
                     type: string
+                    x-kubernetes-validations:
+                    - message: roleARN must be a valid AWS IAM role ARN
+                      rule: self.matches('^arn:aws(-cn|-us-gov)?:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$')
                 required:
                 - roleARN
                 type: object
@@ -105,14 +113,22 @@ spec:
               region:
                 description: region is the AWS region passed to the child ACK controller
                   (e.g. "us-east-2").
-                pattern: ^[a-z]{2}(-[a-z]+)+-[0-9]+$
+                maxLength: 64
+                minLength: 1
                 type: string
+                x-kubernetes-validations:
+                - message: region must be a valid AWS region identifier (e.g. us-east-2)
+                  rule: self.matches('^[a-z]{2}(-[a-z]+)+-[0-9]+$')
               service:
                 description: service is the short ACK service identifier from the
                   operator's pinned lockfile (e.g. "s3", "sqs").
-                pattern: ^[a-z0-9-]+$
+                maxLength: 63
+                minLength: 1
                 type: string
                 x-kubernetes-validations:
+                - message: service must contain only lowercase ASCII letters, digits,
+                    and hyphens
+                  rule: self.matches('^[a-z0-9-]+$')
                 - message: service is immutable
                   rule: self == oldSelf
               watchNamespaces:
@@ -120,33 +136,46 @@ spec:
                   watchNamespaces restricts which namespaces the child controller watches.
                   Empty means watch all namespaces.
                 items:
+                  maxLength: 63
+                  minLength: 1
                   type: string
+                maxItems: 256
+                minItems: 1
                 type: array
+                x-kubernetes-list-type: atomic
               workload:
                 description: workload holds optional scheduling, resource, and ACK
                   controller runtime settings.
                 properties:
-                  enableCARM:
-                    default: false
-                    description: enableCARM toggles Cross Account Resource Management
-                      (--enable-carm).
-                    type: boolean
-                  enableLeaderElection:
-                    default: false
-                    description: enableLeaderElection toggles controller leader election
-                      (--enable-leader-election).
-                    type: boolean
+                  carm:
+                    default: Disabled
+                    description: carm controls Cross Account Resource Management (--enable-carm).
+                    enum:
+                    - Enabled
+                    - Disabled
+                    type: string
                   endpointURL:
                     description: endpointURL optionally overrides AWS_ENDPOINT_URL.
+                    maxLength: 512
+                    minLength: 1
                     type: string
                   featureGates:
                     description: featureGates sets ACK FEATURE_GATES (for example
                       "ResourceAdoption=false,ReadOnlyResources=false").
+                    maxLength: 512
+                    minLength: 1
+                    type: string
+                  leaderElection:
+                    default: Disabled
+                    description: leaderElection controls child controller leader election
+                      (--enable-leader-election).
+                    enum:
+                    - Enabled
+                    - Disabled
                     type: string
                   logLevel:
                     default: info
-                    description: logLevel sets ACK_LOG_LEVEL (e.g. debug, info, warn,
-                      error).
+                    description: logLevel sets ACK_LOG_LEVEL (debug, info, warn, error).
                     enum:
                     - debug
                     - info
@@ -158,10 +187,14 @@ spec:
                       type: string
                     description: nodeSelector constrains scheduling of the child controller
                       Pod.
+                    maxProperties: 32
+                    minProperties: 1
                     type: object
                   resourceTags:
                     description: resourceTags sets ACK_RESOURCE_TAGS applied by the
                       controller to created AWS resources.
+                    maxLength: 1024
+                    minLength: 1
                     type: string
                   resources:
                     description: resources overrides container CPU/memory requests
@@ -236,11 +269,18 @@ spec:
                 description: appliedCRDs lists the CRD names applied or verified by
                   this operator.
                 items:
+                  maxLength: 253
+                  minLength: 1
                   type: string
+                maxItems: 128
+                minItems: 1
                 type: array
+                x-kubernetes-list-type: atomic
               blockingReason:
                 description: blockingReason explains why an Active controller is currently
                   held at zero replicas.
+                maxLength: 1024
+                minLength: 1
                 type: string
               conditions:
                 description: conditions represent detailed observations of the controller's
@@ -299,6 +339,8 @@ spec:
                   - status
                   - type
                   type: object
+                maxItems: 16
+                minItems: 1
                 type: array
                 x-kubernetes-list-map-keys:
                 - type
@@ -307,29 +349,25 @@ spec:
                 description: observedGeneration reflects the generation most recently
                   reconciled.
                 format: int64
+                minimum: 1
                 type: integer
-              phase:
-                description: phase summarizes the current lifecycle state of the managed
-                  service controller.
-                enum:
-                - Staged
-                - Blocked
-                - Starting
-                - Active
-                - Stopping
-                - Error
-                type: string
               resolvedImage:
                 description: resolvedImage is the exact digest-pinned container image
                   used for the child Deployment.
+                maxLength: 512
+                minLength: 1
                 type: string
               resolvedVersion:
                 description: resolvedVersion is the pinned upstream ACK controller
                   version from the lockfile.
+                maxLength: 64
+                minLength: 1
                 type: string
               serviceAccountName:
                 description: serviceAccountName is the dedicated Kubernetes ServiceAccount
                   bound to this service.
+                maxLength: 253
+                minLength: 1
                 type: string
             type: object
         required:

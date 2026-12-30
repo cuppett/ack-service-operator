@@ -111,7 +111,6 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 	entry, ok := r.Lockfile.Lookup(cr.Spec.Service)
 	if !ok {
 		cr.Status.ObservedGeneration = cr.Generation
-		cr.Status.Phase = ackv1alpha1.ControllerPhaseError
 		cr.Status.BlockingReason = fmt.Sprintf(
 			"service %q is not in lockfile (supported: %s)",
 			cr.Spec.Service,
@@ -130,9 +129,9 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 	if mode == "" {
 		mode = ackv1alpha1.ActivationModeStaged
 	}
-	crdMode := cr.Spec.CRDManagement.Mode
-	if crdMode == "" {
-		crdMode = ackv1alpha1.CRDManagementModeApply
+	crdMode := ackv1alpha1.CRDManagementModeApply
+	if cr.Spec.CRDManagement != nil && cr.Spec.CRDManagement.Mode != "" {
+		crdMode = cr.Spec.CRDManagement.Mode
 	}
 
 	// 1. Apply/upgrade pinned CRDs via Server-Side Apply if enabled. Never delete CRDs.
@@ -140,7 +139,6 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 		applied, err := r.CRDApplier.ApplyForService(ctx, cr.Spec.Service)
 		if err != nil {
 			log.Error(err, "failed to apply pinned ACK CRDs", "service", cr.Spec.Service)
-			cr.Status.Phase = ackv1alpha1.ControllerPhaseError
 			setCondition(&cr, ackv1alpha1.ConditionCRDsSynced, metav1.ConditionFalse, "CRDApplyFailed", err.Error())
 			setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionFalse, "CRDApplyFailed", err.Error())
 			_ = r.Status().Update(ctx, &cr)
@@ -164,7 +162,6 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 		overlapRes, err := r.OverlapDetector.Check(ctx, entry.LegacyPackage)
 		if err != nil {
 			log.Error(err, "overlap check failed; holding controller at zero replicas", "service", cr.Spec.Service)
-			cr.Status.Phase = ackv1alpha1.ControllerPhaseError
 			cr.Status.BlockingReason = fmt.Sprintf("overlap check failed: %v", err)
 			setCondition(&cr, ackv1alpha1.ConditionOverlapClear, metav1.ConditionUnknown, "OverlapCheckError", err.Error())
 			setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionFalse, "OverlapCheckError", err.Error())
@@ -190,13 +187,12 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 
 	// 3. Reconcile child ServiceAccount, ConfigMap, RBAC, and Deployment.
 	if err := r.reconcileChildObjects(ctx, &cr, entry, desiredReplicas); err != nil {
-		cr.Status.Phase = ackv1alpha1.ControllerPhaseError
 		setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionFalse, "ReconcileFailed", err.Error())
 		_ = r.Status().Update(ctx, &cr)
 		return ctrl.Result{}, err
 	}
 
-	// 4. Observe actual Deployment and Pod state to set accurate Phase & Ready condition.
+	// 4. Observe actual Deployment and Pod state to set accurate Conditions.
 	depName := render.ResourceName(cr.Spec.Service)
 	var liveDep appsv1.Deployment
 	if err := r.Get(ctx, types.NamespacedName{Namespace: r.targetNamespace(), Name: depName}, &liveDep); err != nil {
@@ -206,16 +202,13 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 	cr.Status.BlockingReason = blockingReason
 	switch {
 	case blockingReason != "":
-		cr.Status.Phase = ackv1alpha1.ControllerPhaseBlocked
 		setCondition(&cr, ackv1alpha1.ConditionDeploymentAvailable, metav1.ConditionFalse, "Blocked", blockingReason)
 		setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionFalse, "Blocked", blockingReason)
 	case desiredReplicas == 1:
 		if liveDep.Status.AvailableReplicas >= 1 && liveDep.Status.ObservedGeneration >= liveDep.Generation {
-			cr.Status.Phase = ackv1alpha1.ControllerPhaseActive
 			setCondition(&cr, ackv1alpha1.ConditionDeploymentAvailable, metav1.ConditionTrue, "Available", "managed ACK controller Deployment is available")
 			setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionTrue, "Active", "managed ACK controller is running")
 		} else {
-			cr.Status.Phase = ackv1alpha1.ControllerPhaseStarting
 			requeueAfter = requeueStartingWait
 			setCondition(&cr, ackv1alpha1.ConditionDeploymentAvailable, metav1.ConditionFalse, "Starting", "waiting for managed ACK controller Deployment to become available")
 			setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionFalse, "Starting", "managed ACK controller is starting")
@@ -233,11 +226,9 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 			return ctrl.Result{}, err
 		}
 		if len(managedPods.Items) == 0 {
-			cr.Status.Phase = ackv1alpha1.ControllerPhaseStaged
 			setCondition(&cr, ackv1alpha1.ConditionDeploymentAvailable, metav1.ConditionFalse, "Staged", "managed ACK controller is staged at zero replicas")
 			setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionTrue, "Staged", "staged resources reconciled; controller parked at zero replicas")
 		} else {
-			cr.Status.Phase = ackv1alpha1.ControllerPhaseStopping
 			requeueAfter = requeueStartingWait
 			setCondition(&cr, ackv1alpha1.ConditionDeploymentAvailable, metav1.ConditionFalse, "Stopping", "waiting for managed ACK controller Pods to terminate")
 			setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionFalse, "Stopping", "waiting for managed ACK controller Pods to terminate")

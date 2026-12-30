@@ -15,7 +15,7 @@ spec:
     mode: Apply
   workload:
     logLevel: info
-    enableCARM: false
+    carm: Disabled
 ---
 apiVersion: ack.cuppett.dev/v1alpha1
 kind: ACKServiceController
@@ -34,4 +34,4 @@ spec:
     mode: Apply
   workload:
     logLevel: info
-    enableCARM: false
+    carm: Disabled

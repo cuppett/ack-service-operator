@@ -1,0 +1,97 @@
+# kube-api-linter policy for ack-service-operator, adapted from the
+# OpenShift API policy (openshift/api .golangci.yaml). Run with: make lint-api
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: none
+  enable:
+    - kubeapilinter
+  exclusions:
+    rules:
+      # Status structs are entirely operator-written and have no required
+      # fields; controller-gen cannot emit MinProperties on fields of root
+      # types that embed external types (TypeMeta/ObjectMeta).
+      - text: 'minlength: field .*[.]Status type .*Status must have either a required field or a minimum properties'
+        linters:
+          - kubeapilinter
+      # Optional config bag structs (CRDManagementSpec, WorkloadConfig) may carry any subset of fields.
+      - text: 'minlength: field .*[.](CRDManagement|Workload) type .* must have either a required field or a minimum properties'
+        linters:
+          - kubeapilinter
+      # Root-type status remains a value struct per controller-runtime subresource convention.
+      - text: 'optionalfields: field .*[.]Status has a valid zero value'
+        linters:
+          - kubeapilinter
+      # Root-type spec remains a value struct per controller-runtime convention (required fields inside Spec).
+      - text: 'requiredfields: field .*[.]Spec has a valid zero value'
+        linters:
+          - kubeapilinter
+      # Kubernetes PodSpec.NodeSelector is natively map[string]string.
+      - text: 'nomaps: field WorkloadConfig[.]NodeSelector should not use a map type'
+        linters:
+          - kubeapilinter
+  settings:
+    custom:
+      kubeapilinter:
+        type: module
+        description: kubeapilinter lints Kube like APIs based on API conventions and best practices.
+        settings:
+          linters:
+            enable:
+              - forbiddenmarkers
+              - maxlength
+              - minlength
+              - jsontags
+              - namingconventions
+              - nobools
+              - nomaps
+              - noreferences
+              - optionalfields
+              - preferredmarkers
+              - requiredfields
+              - statussubresource
+            disable:
+              - statusoptional
+              - nonpointerstructs
+          lintersConfig:
+            conditions:
+              isFirstField: Warn
+              usePatchStrategy: Ignore
+              useProtobuf: Ignore
+            forbiddenmarkers:
+              markers:
+                - identifier: "kubebuilder:validation:UniqueItems"
+            optionalfields:
+              pointers:
+                preference: WhenRequired
+                policy: SuggestFix
+              omitEmpty:
+                policy: SuggestFix
+              omitzero:
+                policy: SuggestFix
+            preferredmarkers:
+              markers:
+                - preferredIdentifier: "kubebuilder:validation:XValidation"
+                  equivalentIdentifiers:
+                    - identifier: "kubebuilder:validation:Pattern"
+            requiredfields:
+              pointers:
+                policy: SuggestFix
+              omitempty:
+                policy: SuggestFix
+              omitzero:
+                policy: SuggestFix
+            namingconventions:
+              conventions:
+                - name: nokind
+                  violationMatcher: "^Kind$"
+                  operation: Replacement
+                  replacement: "Resource"
+                  message: "API Kinds can be ambiguous and should be replaced with Resource"
+
+issues:
+  max-issues-per-linter: 1000
+  max-same-issues: 1000

@@ -48,17 +48,26 @@ const (
 	CRDManagementModeNone CRDManagementMode = "None"
 )
 
-// ControllerPhase summarizes the observed lifecycle state of a managed ACK service controller.
-// +kubebuilder:validation:Enum=Staged;Blocked;Starting;Active;Stopping;Error
-type ControllerPhase string
+// FeatureState explicitly enables or disables an optional controller capability.
+// +kubebuilder:validation:Enum=Enabled;Disabled
+type FeatureState string
 
 const (
-	ControllerPhaseStaged   ControllerPhase = "Staged"
-	ControllerPhaseBlocked  ControllerPhase = "Blocked"
-	ControllerPhaseStarting ControllerPhase = "Starting"
-	ControllerPhaseActive   ControllerPhase = "Active"
-	ControllerPhaseStopping ControllerPhase = "Stopping"
-	ControllerPhaseError    ControllerPhase = "Error"
+	// FeatureStateEnabled enables the optional capability.
+	FeatureStateEnabled FeatureState = "Enabled"
+	// FeatureStateDisabled disables the optional capability.
+	FeatureStateDisabled FeatureState = "Disabled"
+)
+
+// LogLevel controls ACK service controller log verbosity.
+// +kubebuilder:validation:Enum=debug;info;warn;error
+type LogLevel string
+
+const (
+	LogLevelDebug LogLevel = "debug"
+	LogLevelInfo  LogLevel = "info"
+	LogLevelWarn  LogLevel = "warn"
+	LogLevelError LogLevel = "error"
 )
 
 // Standard condition types for ACKServiceController.
@@ -74,15 +83,18 @@ const (
 type IAMConfig struct {
 	// roleARN is the AWS IAM role ARN assumed exclusively by this service's controller.
 	// The umbrella operator never creates or modifies IAM roles.
-	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:Pattern=`^arn:aws(-cn|-us-gov)?:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$`
-	RoleARN string `json:"roleARN"`
+	// +required
+	// +kubebuilder:validation:MinLength=20
+	// +kubebuilder:validation:MaxLength=2048
+	// +kubebuilder:validation:XValidation:rule="self.matches('^arn:aws(-cn|-us-gov)?:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$')",message="roleARN must be a valid AWS IAM role ARN"
+	RoleARN string `json:"roleARN,omitempty"`
 
 	// audience is the projected ServiceAccount token audience used for STS AssumeRoleWithWebIdentity.
 	// Explicitly set to sts.amazonaws.com by default so OpenShift/ROSA does not project "openshift".
-	// +kubebuilder:default="sts.amazonaws.com"
-	// +kubebuilder:validation:MinLength=1
 	// +optional
+	// +default="sts.amazonaws.com"
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=256
 	Audience string `json:"audience,omitempty"`
 }
 
@@ -90,8 +102,8 @@ type IAMConfig struct {
 type CRDManagementSpec struct {
 	// mode selects whether the umbrella applies/upgrades pinned CRDs via Server-Side Apply.
 	// Disabling or deleting an ACKServiceController never deletes CRDs or application CRs.
-	// +kubebuilder:default="Apply"
 	// +optional
+	// +default="Apply"
 	Mode CRDManagementMode `json:"mode,omitempty"`
 }
 
@@ -99,113 +111,141 @@ type CRDManagementSpec struct {
 type WorkloadConfig struct {
 	// nodeSelector constrains scheduling of the child controller Pod.
 	// +optional
+	// +kubebuilder:validation:MinProperties=1
+	// +kubebuilder:validation:MaxProperties=32
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 
 	// resources overrides container CPU/memory requests and limits.
 	// +optional
 	Resources *corev1.ResourceRequirements `json:"resources,omitempty"`
 
-	// logLevel sets ACK_LOG_LEVEL (e.g. debug, info, warn, error).
-	// +kubebuilder:default="info"
-	// +kubebuilder:validation:Enum=debug;info;warn;error
+	// logLevel sets ACK_LOG_LEVEL (debug, info, warn, error).
 	// +optional
-	LogLevel string `json:"logLevel,omitempty"`
+	// +default="info"
+	LogLevel LogLevel `json:"logLevel,omitempty"`
 
-	// enableCARM toggles Cross Account Resource Management (--enable-carm).
-	// +kubebuilder:default=false
+	// carm controls Cross Account Resource Management (--enable-carm).
 	// +optional
-	EnableCARM bool `json:"enableCARM,omitempty"`
+	// +default="Disabled"
+	CARM FeatureState `json:"carm,omitempty"`
 
-	// enableLeaderElection toggles controller leader election (--enable-leader-election).
-	// +kubebuilder:default=false
+	// leaderElection controls child controller leader election (--enable-leader-election).
 	// +optional
-	EnableLeaderElection bool `json:"enableLeaderElection,omitempty"`
+	// +default="Disabled"
+	LeaderElection FeatureState `json:"leaderElection,omitempty"`
 
 	// resourceTags sets ACK_RESOURCE_TAGS applied by the controller to created AWS resources.
 	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=1024
 	ResourceTags string `json:"resourceTags,omitempty"`
 
 	// featureGates sets ACK FEATURE_GATES (for example "ResourceAdoption=false,ReadOnlyResources=false").
 	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
 	FeatureGates string `json:"featureGates,omitempty"`
 
 	// endpointURL optionally overrides AWS_ENDPOINT_URL.
 	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
 	EndpointURL string `json:"endpointURL,omitempty"`
 }
 
 // ACKServiceControllerSpec defines the desired state of a managed ACK service controller.
 type ACKServiceControllerSpec struct {
 	// service is the short ACK service identifier from the operator's pinned lockfile (e.g. "s3", "sqs").
-	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:Pattern=`^[a-z0-9-]+$`
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:XValidation:rule="self.matches('^[a-z0-9-]+$')",message="service must contain only lowercase ASCII letters, digits, and hyphens"
 	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="service is immutable"
-	Service string `json:"service"`
+	Service string `json:"service,omitempty"`
 
 	// mode controls whether the child controller is held at zero replicas (Staged) or allowed to run (Active).
 	// Defaults to Staged so administrators can verify RBAC, CRDs, and IAM before activating.
-	// +kubebuilder:default="Staged"
 	// +optional
+	// +default="Staged"
 	Mode ActivationMode `json:"mode,omitempty"`
 
 	// region is the AWS region passed to the child ACK controller (e.g. "us-east-2").
-	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:Pattern=`^[a-z]{2}(-[a-z]+)+-[0-9]+$`
-	Region string `json:"region"`
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=64
+	// +kubebuilder:validation:XValidation:rule="self.matches('^[a-z]{2}(-[a-z]+)+-[0-9]+$')",message="region must be a valid AWS region identifier (e.g. us-east-2)"
+	Region string `json:"region,omitempty"`
 
 	// watchNamespaces restricts which namespaces the child controller watches.
 	// Empty means watch all namespaces.
 	// +optional
+	// +listType=atomic
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=256
+	// +kubebuilder:validation:items:MinLength=1
+	// +kubebuilder:validation:items:MaxLength=63
 	WatchNamespaces []string `json:"watchNamespaces,omitempty"`
 
 	// iam configures the per-service AWS IAM role and projected token audience.
-	// +kubebuilder:validation:Required
-	IAM IAMConfig `json:"iam"`
+	// +required
+	IAM IAMConfig `json:"iam,omitzero"`
 
 	// crdManagement controls whether pinned upstream CRDs are applied via Server-Side Apply.
 	// +optional
-	CRDManagement CRDManagementSpec `json:"crdManagement,omitempty"`
+	CRDManagement *CRDManagementSpec `json:"crdManagement,omitempty"`
 
 	// workload holds optional scheduling, resource, and ACK controller runtime settings.
 	// +optional
-	Workload WorkloadConfig `json:"workload,omitempty"`
+	Workload *WorkloadConfig `json:"workload,omitempty"`
 }
 
 // ACKServiceControllerStatus defines the observed state of ACKServiceController.
 type ACKServiceControllerStatus struct {
+	// conditions represent detailed observations of the controller's state.
+	// +optional
+	// +listType=map
+	// +listMapKey=type
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=16
+	Conditions []metav1.Condition `json:"conditions,omitempty"`
+
 	// observedGeneration reflects the generation most recently reconciled.
 	// +optional
+	// +kubebuilder:validation:Minimum=1
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
-
-	// phase summarizes the current lifecycle state of the managed service controller.
-	// +optional
-	Phase ControllerPhase `json:"phase,omitempty"`
 
 	// resolvedVersion is the pinned upstream ACK controller version from the lockfile.
 	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=64
 	ResolvedVersion string `json:"resolvedVersion,omitempty"`
 
 	// resolvedImage is the exact digest-pinned container image used for the child Deployment.
 	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
 	ResolvedImage string `json:"resolvedImage,omitempty"`
 
 	// serviceAccountName is the dedicated Kubernetes ServiceAccount bound to this service.
 	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
 	ServiceAccountName string `json:"serviceAccountName,omitempty"`
 
 	// appliedCRDs lists the CRD names applied or verified by this operator.
 	// +optional
+	// +listType=atomic
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=128
+	// +kubebuilder:validation:items:MinLength=1
+	// +kubebuilder:validation:items:MaxLength=253
 	AppliedCRDs []string `json:"appliedCRDs,omitempty"`
 
 	// blockingReason explains why an Active controller is currently held at zero replicas.
 	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=1024
 	BlockingReason string `json:"blockingReason,omitempty"`
-
-	// conditions represent detailed observations of the controller's state.
-	// +listType=map
-	// +listMapKey=type
-	// +optional
-	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
 
 // +kubebuilder:object:root=true
@@ -213,7 +253,8 @@ type ACKServiceControllerStatus struct {
 // +kubebuilder:resource:scope=Cluster,shortName=acksvc
 // +kubebuilder:printcolumn:name="Service",type="string",JSONPath=".spec.service"
 // +kubebuilder:printcolumn:name="Mode",type="string",JSONPath=".spec.mode"
-// +kubebuilder:printcolumn:name="Phase",type="string",JSONPath=".status.phase"
+// +kubebuilder:printcolumn:name="Ready",type="string",JSONPath=".status.conditions[?(@.type=='Ready')].status"
+// +kubebuilder:printcolumn:name="Reason",type="string",JSONPath=".status.conditions[?(@.type=='Ready')].reason"
 // +kubebuilder:printcolumn:name="Version",type="string",JSONPath=".status.resolvedVersion"
 // +kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp"
 
@@ -224,15 +265,15 @@ type ACKServiceController struct {
 
 	// metadata is a standard object metadata.
 	// +optional
-	metav1.ObjectMeta `json:"metadata,omitzero"`
+	metav1.ObjectMeta `json:"metadata,omitempty,omitzero"`
 
 	// spec defines the desired state of ACKServiceController.
 	// +required
-	Spec ACKServiceControllerSpec `json:"spec"`
+	Spec ACKServiceControllerSpec `json:"spec,omitzero"`
 
 	// status defines the observed state of ACKServiceController.
 	// +optional
-	Status ACKServiceControllerStatus `json:"status,omitzero"`
+	Status ACKServiceControllerStatus `json:"status,omitempty,omitzero"`
 }
 
 // +kubebuilder:object:root=true
@@ -240,7 +281,7 @@ type ACKServiceController struct {
 // ACKServiceControllerList contains a list of ACKServiceController.
 type ACKServiceControllerList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata,omitzero"`
+	metav1.ListMeta `json:"metadata,omitempty,omitzero"`
 	Items           []ACKServiceController `json:"items"`
 }
 
