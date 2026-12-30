@@ -105,13 +105,13 @@ def main():
                 "capabilities": "Basic Install",
                 "categories": "Cloud Provider",
                 "containerImage": manager_img,
-                "operatorframework.io/suggested-namespace": "ack-operator-system",
+                "operatorframework.io/suggested-namespace": "ack-service-operator-system",
             },
         },
         "spec": {
             "version": version,
             "displayName": "ACK Service Operator",
-            "description": "Manages independent upstream AWS Controllers for Kubernetes (ACK) service controllers in ack-system from a hardened manager in ack-operator-system.",
+            "description": "Manages independent upstream AWS Controllers for Kubernetes (ACK) service controllers in ack-system from a hardened manager in ack-service-operator-system.",
             "maturity": "alpha",
             "provider": {"name": "Community"},
             "installModes": [

@@ -39,12 +39,12 @@ spec:
 
 ## Namespace & Security Isolation
 
-- **Two-namespace split (enforced default):** The umbrella manager runs in **`ack-operator-system`** (`OwnNamespace` OLM OperatorGroup) and deploys all managed ACK service controllers into **`ack-system`** (`CONTROLLERS_NAMESPACE=ack-system`). Co-locating `OPERATOR_NAMESPACE` and `CONTROLLERS_NAMESPACE` is rejected at startup and during reconciliation, ensuring separate OpenShift SELinux MCS categories, UID ranges, and isolated leader-election Leases.
+- **Two-namespace split (enforced default):** The umbrella manager runs in **`ack-service-operator-system`** (`OwnNamespace` OLM OperatorGroup) and deploys all managed ACK service controllers into **`ack-system`** (`CONTROLLERS_NAMESPACE=ack-system`). Co-locating `OPERATOR_NAMESPACE` and `CONTROLLERS_NAMESPACE` is rejected at startup and during reconciliation, ensuring separate OpenShift SELinux MCS categories, UID ranges, and isolated leader-election Leases.
 - **Strict RBAC boundaries:**
-  - `ack-operator-system` (`CSV permissions`): leader-election `leases` and `events` only — the manager cannot even modify its own Deployment.
+  - `ack-service-operator-system` (`CSV permissions`): leader-election `leases` and `events` only — the manager cannot even modify its own Deployment.
   - `ack-system` (`config/rbac/controllers_namespace_rbac.yaml`): workload/SA/ConfigMap/Role writes confined strictly to `ack-system`.
   - Cluster-wide (`CSV clusterPermissions`): read-only `deployments: [list]` for the overlap guard, non-deleting CRD SSA, and the delegated `*.services.k8s.aws` union (zero `bind`, `escalate`, or `*`).
-- **Manager egress lock-down:** Apply `config/network-policy/manager-egress-policy.yaml` in `ack-operator-system` to restrict manager egress to Kubernetes API server + DNS only (zero internet/AWS egress).
+- **Manager egress lock-down:** Apply `config/network-policy/manager-egress-policy.yaml` in `ack-service-operator-system` to restrict manager egress to Kubernetes API server + DNS only (zero internet/AWS egress).
 
 ## Development
 

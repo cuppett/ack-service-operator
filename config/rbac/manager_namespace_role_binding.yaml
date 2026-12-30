@@ -5,7 +5,7 @@ metadata:
     app.kubernetes.io/name: ack-service-operator
     app.kubernetes.io/managed-by: kustomize
   name: manager-rolebinding
-  namespace: ack-operator-system
+  namespace: ack-service-operator-system
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -13,4 +13,4 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: controller-manager
-  namespace: ack-operator-system
+  namespace: ack-service-operator-system

@@ -41,7 +41,7 @@ import (
 
 var _ = Describe("ACKServiceController Controller", func() {
 	const (
-		opNamespace   = "ack-operator-system"
+		opNamespace   = "ack-service-operator-system"
 		controllersNS = "ack-test-system"
 	)
 
