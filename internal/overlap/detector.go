@@ -31,22 +31,26 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-const ManagedByLabel = "ack.cuppett.dev/managed-by"
+const (
+	ManagedByLabel = "ack.cuppett.dev/managed-by"
+	olmAPIGroup    = "operators.coreos.com"
+	olmAPIVersion  = "v1alpha1"
+)
 
 var (
 	subscriptionListGVK = schema.GroupVersionKind{
-		Group:   "operators.coreos.com",
-		Version: "v1alpha1",
+		Group:   olmAPIGroup,
+		Version: olmAPIVersion,
 		Kind:    "SubscriptionList",
 	}
 	installPlanListGVK = schema.GroupVersionKind{
-		Group:   "operators.coreos.com",
-		Version: "v1alpha1",
+		Group:   olmAPIGroup,
+		Version: olmAPIVersion,
 		Kind:    "InstallPlanList",
 	}
 	csvGVK = schema.GroupVersionKind{
-		Group:   "operators.coreos.com",
-		Version: "v1alpha1",
+		Group:   olmAPIGroup,
+		Version: olmAPIVersion,
 		Kind:    "ClusterServiceVersion",
 	}
 	deploymentGVK = schema.GroupVersionKind{

@@ -39,6 +39,11 @@ import (
 	"github.com/cuppett/ack-service-operator/internal/render"
 )
 
+const (
+	testRegion   = "us-east-2"
+	testAppLabel = "app"
+)
+
 var _ = Describe("ACKServiceController Controller", func() {
 	const (
 		opNamespace   = "ack-service-operator-system"
@@ -89,7 +94,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 			Spec: ackv1alpha1.ACKServiceControllerSpec{
 				Service:         "s3",
 				Mode:            ackv1alpha1.ActivationModeStaged,
-				Region:          "us-east-2",
+				Region:          testRegion,
 				WatchNamespaces: []string{"app-ns"},
 				IAM: ackv1alpha1.IAMConfig{
 					RoleARN: "arn:aws:iam::641875867446:role/ack-test-s3",
@@ -139,9 +144,9 @@ var _ = Describe("ACKServiceController Controller", func() {
 				Namespace: controllersNS,
 			},
 			Spec: appsv1.DeploymentSpec{
-				Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "legacy-s3"}},
+				Selector: &metav1.LabelSelector{MatchLabels: map[string]string{testAppLabel: "legacy-s3"}},
 				Template: corev1.PodTemplateSpec{
-					ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"app": "legacy-s3"}},
+					ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{testAppLabel: "legacy-s3"}},
 					Spec: corev1.PodSpec{
 						Containers: []corev1.Container{{Name: "c", Image: "busybox"}},
 					},
@@ -216,7 +221,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 			Spec: ackv1alpha1.ACKServiceControllerSpec{
 				Service: "sqs",
 				Mode:    ackv1alpha1.ActivationModeStaged,
-				Region:  "us-east-2",
+				Region:  testRegion,
 				IAM:     ackv1alpha1.IAMConfig{RoleARN: "arn:aws:iam::641875867446:role/ack-test-sqs"},
 				CRDManagement: &ackv1alpha1.CRDManagementSpec{
 					Mode: ackv1alpha1.CRDManagementModeNone,
@@ -245,7 +250,7 @@ var _ = Describe("ACKServiceController Controller", func() {
 			Spec: ackv1alpha1.ACKServiceControllerSpec{
 				Service: "s3",
 				Mode:    ackv1alpha1.ActivationModeStaged,
-				Region:  "us-east-2",
+				Region:  testRegion,
 				IAM:     ackv1alpha1.IAMConfig{RoleARN: "arn:aws:iam::641875867446:role/ack-test-s3"},
 			},
 		}

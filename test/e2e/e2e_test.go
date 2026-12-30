@@ -68,6 +68,11 @@ var _ = Describe("Manager", Ordered, func() {
 		_, err = utils.Run(cmd)
 		Expect(err).NotTo(HaveOccurred(), "Failed to install CRDs")
 
+		By("creating ack-system namespace and scoped controller RBAC")
+		cmd = exec.Command("kubectl", "apply", "-f", "config/rbac/controllers_namespace_rbac.yaml")
+		_, err = utils.Run(cmd)
+		Expect(err).NotTo(HaveOccurred(), "Failed to apply controllers_namespace_rbac.yaml")
+
 		By("deploying the controller-manager")
 		cmd = exec.Command("make", "deploy", fmt.Sprintf("IMG=%s", managerImage))
 		_, err = utils.Run(cmd)
@@ -83,6 +88,10 @@ var _ = Describe("Manager", Ordered, func() {
 
 		By("undeploying the controller-manager")
 		cmd = exec.Command("make", "undeploy")
+		_, _ = utils.Run(cmd)
+
+		By("removing ack-system namespace and scoped controller RBAC")
+		cmd = exec.Command("kubectl", "delete", "-f", "config/rbac/controllers_namespace_rbac.yaml", "--ignore-not-found")
 		_, _ = utils.Run(cmd)
 
 		By("uninstalling CRDs")

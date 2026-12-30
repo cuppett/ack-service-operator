@@ -27,6 +27,18 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
+const (
+	rbacGroupApps  = "apps"
+	rbacResDeploy  = "deployments"
+	rbacResSA      = "serviceaccounts"
+	rbacVerbCreate = "create"
+	rbacVerbUpdate = "update"
+	rbacVerbPatch  = "patch"
+	rbacVerbDelete = "delete"
+)
+
+type rbacPerm struct{ group, resource, verb string }
+
 func TestLoadEmbeddedLockfile(t *testing.T) {
 	lf, err := Load()
 	if err != nil {
@@ -87,18 +99,13 @@ func TestReadCRDBytesRejectsTraversal(t *testing.T) {
 	}
 }
 
-func TestManagerRBACCoversAllServicesWithoutEscalation(t *testing.T) {
-	lf, err := Load()
+func parseRBACDocs(t *testing.T, path string) (clusterRules, nsRules []rbacv1.PolicyRule) {
+	t.Helper()
+	raw, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("Load() failed: %v", err)
+		t.Fatalf("read %s: %v", path, err)
 	}
-	raw, err := os.ReadFile(filepath.Join("..", "..", "config", "rbac", "role.yaml"))
-	if err != nil {
-		t.Fatalf("read config/rbac/role.yaml: %v", err)
-	}
-
-	var clusterRules, nsRules []rbacv1.PolicyRule
-	for _, doc := range strings.Split(string(raw), "\n---") {
+	for doc := range strings.SplitSeq(string(raw), "\n---") {
 		doc = strings.TrimSpace(doc)
 		if doc == "" {
 			continue
@@ -107,65 +114,91 @@ func TestManagerRBACCoversAllServicesWithoutEscalation(t *testing.T) {
 			Kind string `json:"kind"`
 		}
 		if err := yaml.Unmarshal([]byte(doc), &header); err != nil {
-			t.Fatalf("parse role.yaml doc header: %v", err)
+			t.Fatalf("parse %s doc header: %v", path, err)
 		}
 		switch header.Kind {
 		case "ClusterRole":
 			var cr rbacv1.ClusterRole
 			if err := yaml.Unmarshal([]byte(doc), &cr); err != nil {
-				t.Fatalf("parse ClusterRole: %v", err)
+				t.Fatalf("parse ClusterRole in %s: %v", path, err)
 			}
 			clusterRules = append(clusterRules, cr.Rules...)
 		case "Role":
 			var role rbacv1.Role
 			if err := yaml.Unmarshal([]byte(doc), &role); err != nil {
-				t.Fatalf("parse Role: %v", err)
+				t.Fatalf("parse Role in %s: %v", path, err)
 			}
 			nsRules = append(nsRules, role.Rules...)
 		}
 	}
-	if len(clusterRules) == 0 || len(nsRules) == 0 {
-		t.Fatalf("expected both ClusterRole (%d rules) and Role (%d rules) in config/rbac/role.yaml", len(clusterRules), len(nsRules))
-	}
+	return clusterRules, nsRules
+}
 
-	type perm struct{ group, resource, verb string }
-	collect := func(scope string, rules []rbacv1.PolicyRule) map[perm]bool {
-		granted := make(map[perm]bool)
-		for _, r := range rules {
-			for _, g := range r.APIGroups {
-				if g == "*" {
-					t.Fatalf("%s: wildcard apiGroup forbidden in manager-role", scope)
+func collectAndValidatePerms(t *testing.T, scope string, rules []rbacv1.PolicyRule) map[rbacPerm]bool {
+	t.Helper()
+	granted := make(map[rbacPerm]bool)
+	for _, r := range rules {
+		for _, g := range r.APIGroups {
+			if g == "*" {
+				t.Fatalf("%s: wildcard apiGroup forbidden in manager-role", scope)
+			}
+			for _, res := range r.Resources {
+				if res == "*" {
+					t.Fatalf("%s: wildcard resource forbidden in manager-role (group=%q)", scope, g)
 				}
-				for _, res := range r.Resources {
-					if res == "*" {
-						t.Fatalf("%s: wildcard resource forbidden in manager-role (group=%q)", scope, g)
+				for _, v := range r.Verbs {
+					if v == "*" || v == "bind" || v == "escalate" {
+						t.Fatalf("%s: forbidden verb %q in manager-role (group=%q resource=%q)", scope, v, g, res)
 					}
-					for _, v := range r.Verbs {
-						if v == "*" || v == "bind" || v == "escalate" {
-							t.Fatalf("%s: forbidden verb %q in manager-role (group=%q resource=%q)", scope, v, g, res)
-						}
-						if g == "apiextensions.k8s.io" && res == "customresourcedefinitions" && v == "delete" {
-							t.Fatalf("%s: manager-role must never hold delete on customresourcedefinitions", scope)
-						}
-						granted[perm{g, res, v}] = true
+					if g == "apiextensions.k8s.io" && res == "customresourcedefinitions" && v == rbacVerbDelete {
+						t.Fatalf("%s: manager-role must never hold delete on customresourcedefinitions", scope)
+					}
+					granted[rbacPerm{g, res, v}] = true
+				}
+			}
+		}
+	}
+	return granted
+}
+
+func assertRulesCovered(t *testing.T, svc, kind string, rules []rbacv1.PolicyRule, granted map[rbacPerm]bool) {
+	t.Helper()
+	for _, r := range rules {
+		for _, g := range r.APIGroups {
+			for _, res := range r.Resources {
+				for _, v := range r.Verbs {
+					if !granted[rbacPerm{g, res, v}] {
+						t.Errorf("service %q %s (%q, %q, %q) missing from manager RBAC", svc, kind, g, res, v)
 					}
 				}
 			}
 		}
-		return granted
+	}
+}
+
+func TestManagerRBACCoversAllServicesWithoutEscalation(t *testing.T) {
+	lf, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
 	}
 
-	clusterGranted := collect("ClusterRole", clusterRules)
-	opNSGranted := collect("OperatorNamespaceRole", nsRules)
+	clusterRules, opNSRules := parseRBACDocs(t, filepath.Join("..", "..", "config", "rbac", "role.yaml"))
+	if len(clusterRules) == 0 || len(opNSRules) == 0 {
+		t.Fatalf("expected both ClusterRole (%d rules) and Role (%d rules) in config/rbac/role.yaml",
+			len(clusterRules), len(opNSRules))
+	}
+
+	clusterGranted := collectAndValidatePerms(t, "ClusterRole", clusterRules)
+	opNSGranted := collectAndValidatePerms(t, "OperatorNamespaceRole", opNSRules)
 
 	// Operator-namespace Role must ONLY hold leader-election leases and events (no Deployment/SA writes).
-	for _, forbidden := range []perm{
-		{"apps", "deployments", "create"},
-		{"apps", "deployments", "update"},
-		{"apps", "deployments", "patch"},
-		{"apps", "deployments", "delete"},
-		{"", "serviceaccounts", "create"},
-		{"", "serviceaccounts", "delete"},
+	for _, forbidden := range []rbacPerm{
+		{rbacGroupApps, rbacResDeploy, rbacVerbCreate},
+		{rbacGroupApps, rbacResDeploy, rbacVerbUpdate},
+		{rbacGroupApps, rbacResDeploy, rbacVerbPatch},
+		{rbacGroupApps, rbacResDeploy, rbacVerbDelete},
+		{"", rbacResSA, rbacVerbCreate},
+		{"", rbacResSA, rbacVerbDelete},
 	} {
 		if opNSGranted[forbidden] {
 			t.Errorf("Operator-namespace Role must NOT grant %+v in ack-service-operator-system", forbidden)
@@ -173,46 +206,23 @@ func TestManagerRBACCoversAllServicesWithoutEscalation(t *testing.T) {
 	}
 
 	// Parse controllers-namespace Role (ack-system) and verify it covers all service NamespaceRules.
-	ctrlRBACRaw, err := os.ReadFile(filepath.Join("..", "..", "config", "rbac", "controllers_namespace_rbac.yaml"))
-	if err != nil {
-		t.Fatalf("read config/rbac/controllers_namespace_rbac.yaml: %v", err)
-	}
-	var ctrlNSRules []rbacv1.PolicyRule
-	for _, doc := range strings.Split(string(ctrlRBACRaw), "\n---") {
-		doc = strings.TrimSpace(doc)
-		if doc == "" {
-			continue
-		}
-		var hdr struct {
-			Kind string `json:"kind"`
-		}
-		if err := yaml.Unmarshal([]byte(doc), &hdr); err != nil {
-			t.Fatalf("parse controllers_namespace_rbac.yaml header: %v", err)
-		}
-		if hdr.Kind == "Role" {
-			var role rbacv1.Role
-			if err := yaml.Unmarshal([]byte(doc), &role); err != nil {
-				t.Fatalf("parse controllers Role: %v", err)
-			}
-			ctrlNSRules = append(ctrlNSRules, role.Rules...)
-		}
-	}
-	nsGranted := collect("ControllersNamespaceRole", ctrlNSRules)
+	_, ctrlNSRules := parseRBACDocs(t, filepath.Join("..", "..", "config", "rbac", "controllers_namespace_rbac.yaml"))
+	nsGranted := collectAndValidatePerms(t, "ControllersNamespaceRole", ctrlNSRules)
 
 	// Enforce that cluster-wide ClusterRole NEVER holds write verbs on workload/namespace-scoped resources.
-	for _, forbidden := range []perm{
-		{"apps", "deployments", "create"},
-		{"apps", "deployments", "update"},
-		{"apps", "deployments", "patch"},
-		{"apps", "deployments", "delete"},
-		{"", "serviceaccounts", "create"},
-		{"", "serviceaccounts", "update"},
-		{"", "serviceaccounts", "patch"},
-		{"", "serviceaccounts", "delete"},
-		{"rbac.authorization.k8s.io", "roles", "create"},
-		{"rbac.authorization.k8s.io", "rolebindings", "create"},
-		{"coordination.k8s.io", "leases", "create"},
-		{"", "events", "create"},
+	for _, forbidden := range []rbacPerm{
+		{rbacGroupApps, rbacResDeploy, rbacVerbCreate},
+		{rbacGroupApps, rbacResDeploy, rbacVerbUpdate},
+		{rbacGroupApps, rbacResDeploy, rbacVerbPatch},
+		{rbacGroupApps, rbacResDeploy, rbacVerbDelete},
+		{"", rbacResSA, rbacVerbCreate},
+		{"", rbacResSA, rbacVerbUpdate},
+		{"", rbacResSA, rbacVerbPatch},
+		{"", rbacResSA, rbacVerbDelete},
+		{"rbac.authorization.k8s.io", "roles", rbacVerbCreate},
+		{"rbac.authorization.k8s.io", "rolebindings", rbacVerbCreate},
+		{"coordination.k8s.io", "leases", rbacVerbCreate},
+		{"", "events", rbacVerbCreate},
 	} {
 		if clusterGranted[forbidden] {
 			t.Errorf("ClusterRole/manager-role must NOT grant cluster-wide %+v (keep confined to namespace Role)", forbidden)
@@ -221,27 +231,7 @@ func TestManagerRBACCoversAllServicesWithoutEscalation(t *testing.T) {
 
 	for _, svc := range lf.SupportedServices() {
 		entry, _ := lf.Lookup(svc)
-		for _, r := range entry.ClusterRules {
-			for _, g := range r.APIGroups {
-				for _, res := range r.Resources {
-					for _, v := range r.Verbs {
-						if !clusterGranted[perm{g, res, v}] {
-							t.Errorf("service %q ClusterRule (%q, %q, %q) missing from ClusterRole/manager-role", svc, g, res, v)
-						}
-					}
-				}
-			}
-		}
-		for _, r := range entry.NamespaceRules {
-			for _, g := range r.APIGroups {
-				for _, res := range r.Resources {
-					for _, v := range r.Verbs {
-						if !nsGranted[perm{g, res, v}] {
-							t.Errorf("service %q NamespaceRule (%q, %q, %q) missing from Role/manager-role", svc, g, res, v)
-						}
-					}
-				}
-			}
-		}
+		assertRulesCovered(t, svc, "ClusterRule", entry.ClusterRules, clusterGranted)
+		assertRulesCovered(t, svc, "NamespaceRule", entry.NamespaceRules, nsGranted)
 	}
 }

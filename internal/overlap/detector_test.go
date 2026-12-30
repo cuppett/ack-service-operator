@@ -18,6 +18,7 @@ package overlap
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"testing"
 
@@ -31,6 +32,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
+const (
+	testAckSystem   = "ack-system"
+	testLegacyS3Pkg = "ack-s3-controller"
+	testMetaNameKey = "name"
+	testSpecKey     = "spec"
+)
+
 func newScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
@@ -42,11 +50,11 @@ func newScheme(t *testing.T) *runtime.Scheme {
 	}
 	for _, kind := range []string{"Subscription", "InstallPlan", "ClusterServiceVersion"} {
 		s.AddKnownTypeWithName(
-			schema.GroupVersionKind{Group: "operators.coreos.com", Version: "v1alpha1", Kind: kind},
+			schema.GroupVersionKind{Group: olmAPIGroup, Version: olmAPIVersion, Kind: kind},
 			&unstructured.Unstructured{},
 		)
 		s.AddKnownTypeWithName(
-			schema.GroupVersionKind{Group: "operators.coreos.com", Version: "v1alpha1", Kind: kind + "List"},
+			schema.GroupVersionKind{Group: olmAPIGroup, Version: olmAPIVersion, Kind: kind + "List"},
 			&unstructured.UnstructuredList{},
 		)
 	}
@@ -55,11 +63,11 @@ func newScheme(t *testing.T) *runtime.Scheme {
 
 func makeUnstructured(kind, ns, name string, labels map[string]string, extra map[string]any) *unstructured.Unstructured {
 	obj := map[string]any{
-		"apiVersion": "operators.coreos.com/v1alpha1",
+		"apiVersion": olmAPIGroup + "/" + olmAPIVersion,
 		"kind":       kind,
 		"metadata": map[string]any{
-			"name":      name,
-			"namespace": ns,
+			testMetaNameKey: name,
+			"namespace":     ns,
 		},
 	}
 	if labels != nil {
@@ -69,9 +77,7 @@ func makeUnstructured(kind, ns, name string, labels map[string]string, extra map
 		}
 		obj["metadata"].(map[string]any)["labels"] = l
 	}
-	for k, v := range extra {
-		obj[k] = v
-	}
+	maps.Copy(obj, extra)
 	return &unstructured.Unstructured{Object: obj}
 }
 
@@ -91,8 +97,8 @@ func TestDetector(t *testing.T) {
 		{
 			name: "legacy Subscription blocks",
 			objs: []client.Object{
-				makeUnstructured("Subscription", "ack-system", "ack-s3-controller", nil, map[string]any{
-					"spec": map[string]any{"name": "ack-s3-controller"},
+				makeUnstructured("Subscription", testAckSystem, testLegacyS3Pkg, nil, map[string]any{
+					testSpecKey: map[string]any{testMetaNameKey: testLegacyS3Pkg},
 				}),
 			},
 			wantBlocked: true,
@@ -101,9 +107,9 @@ func TestDetector(t *testing.T) {
 		{
 			name: "pending InstallPlan blocks",
 			objs: []client.Object{
-				makeUnstructured("InstallPlan", "ack-system", "install-abc", nil, map[string]any{
-					"spec":   map[string]any{"clusterServiceVersionNames": []any{"ack-s3-controller.v1.17.0"}},
-					"status": map[string]any{"phase": "RequiresApproval"},
+				makeUnstructured("InstallPlan", testAckSystem, "install-abc", nil, map[string]any{
+					testSpecKey: map[string]any{"clusterServiceVersionNames": []any{"ack-s3-controller.v1.17.0"}},
+					"status":    map[string]any{"phase": "RequiresApproval"},
 				}),
 			},
 			wantBlocked: true,
@@ -112,9 +118,9 @@ func TestDetector(t *testing.T) {
 		{
 			name: "completed InstallPlan does not block",
 			objs: []client.Object{
-				makeUnstructured("InstallPlan", "ack-system", "install-done", nil, map[string]any{
-					"spec":   map[string]any{"clusterServiceVersionNames": []any{"ack-s3-controller.v1.17.0"}},
-					"status": map[string]any{"phase": "Complete"},
+				makeUnstructured("InstallPlan", testAckSystem, "install-done", nil, map[string]any{
+					testSpecKey: map[string]any{"clusterServiceVersionNames": []any{"ack-s3-controller.v1.17.0"}},
+					"status":    map[string]any{"phase": "Complete"},
 				}),
 			},
 			wantBlocked: false,
@@ -122,7 +128,7 @@ func TestDetector(t *testing.T) {
 		{
 			name: "original CSV blocks",
 			objs: []client.Object{
-				makeUnstructured("ClusterServiceVersion", "ack-system", "ack-s3-controller.v1.17.0", nil, nil),
+				makeUnstructured("ClusterServiceVersion", testAckSystem, "ack-s3-controller.v1.17.0", nil, nil),
 			},
 			wantBlocked: true,
 			wantSubstr:  "legacy ClusterServiceVersion",
@@ -131,7 +137,7 @@ func TestDetector(t *testing.T) {
 			name: "copied CSV does not block",
 			objs: []client.Object{
 				makeUnstructured("ClusterServiceVersion", "other-ns", "ack-s3-controller.v1.17.0", map[string]string{
-					"olm.copiedFrom": "ack-system",
+					"olm.copiedFrom": testAckSystem,
 				}, nil),
 			},
 			wantBlocked: false,
@@ -141,8 +147,8 @@ func TestDetector(t *testing.T) {
 			objs: []client.Object{
 				&appsv1.Deployment{
 					ObjectMeta: metav1.ObjectMeta{
-						Name:      "ack-s3-controller",
-						Namespace: "ack-system",
+						Name:      testLegacyS3Pkg,
+						Namespace: testAckSystem,
 					},
 				},
 			},
@@ -155,10 +161,10 @@ func TestDetector(t *testing.T) {
 				&appsv1.Deployment{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      "ack-s3-managed",
-						Namespace: "ack-system",
+						Namespace: testAckSystem,
 						Labels: map[string]string{
 							ManagedByLabel:           "ack-service-operator",
-							"app.kubernetes.io/name": "ack-s3-controller",
+							"app.kubernetes.io/name": testLegacyS3Pkg,
 						},
 					},
 				},
@@ -171,8 +177,8 @@ func TestDetector(t *testing.T) {
 				&corev1.Pod{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      "ack-s3-controller-xyz",
-						Namespace: "ack-system",
-						Labels:    map[string]string{"app.kubernetes.io/name": "ack-s3-controller"},
+						Namespace: testAckSystem,
+						Labels:    map[string]string{"app.kubernetes.io/name": testLegacyS3Pkg},
 					},
 				},
 			},
@@ -182,8 +188,8 @@ func TestDetector(t *testing.T) {
 		{
 			name: "other service Subscription does not block S3",
 			objs: []client.Object{
-				makeUnstructured("Subscription", "ack-system", "ack-sqs-controller", nil, map[string]any{
-					"spec": map[string]any{"name": "ack-sqs-controller"},
+				makeUnstructured("Subscription", testAckSystem, "ack-sqs-controller", nil, map[string]any{
+					testSpecKey: map[string]any{testMetaNameKey: "ack-sqs-controller"},
 				}),
 			},
 			wantBlocked: false,
@@ -194,7 +200,7 @@ func TestDetector(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cl := fake.NewClientBuilder().WithScheme(newScheme(t)).WithObjects(tc.objs...).Build()
 			det := &Detector{Client: cl}
-			res, err := det.Check(ctx, "ack-s3-controller")
+			res, err := det.Check(ctx, testLegacyS3Pkg)
 			if err != nil {
 				t.Fatalf("Check() error: %v", err)
 			}

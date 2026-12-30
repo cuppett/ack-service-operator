@@ -49,7 +49,9 @@ func TestResolveNamespaceScope(t *testing.T) {
 
 	t.Run("rejects invalid DNS-1123 labels", func(t *testing.T) {
 		_, err := resolveNamespaceScope("Bad_NS", "Also_Bad")
-		if err == nil || !strings.Contains(err.Error(), "operator-namespace") || !strings.Contains(err.Error(), "controllers-namespace") {
+		if err == nil ||
+			!strings.Contains(err.Error(), "operator-namespace") ||
+			!strings.Contains(err.Error(), "controllers-namespace") {
 			t.Fatalf("expected joined validation errors, got %v", err)
 		}
 	})

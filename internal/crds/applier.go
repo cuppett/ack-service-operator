@@ -19,7 +19,7 @@ package crds
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -77,10 +77,9 @@ func (a *Applier) ApplyForService(ctx context.Context, service string) ([]string
 		unstructured.RemoveNestedField(u.Object, "status")
 		unstructured.RemoveNestedField(u.Object, "metadata", "creationTimestamp")
 
-		if err := a.Client.Patch(
+		if err := a.Client.Apply(
 			ctx,
-			u,
-			client.Apply,
+			client.ApplyConfigurationFromUnstructured(u),
 			client.FieldOwner(FieldOwner),
 			client.ForceOwnership,
 		); err != nil {
@@ -94,7 +93,7 @@ func (a *Applier) ApplyForService(ctx context.Context, service string) ([]string
 		}
 		applied = append(applied, crd.Name)
 	}
-	sort.Strings(applied)
+	slices.Sort(applied)
 	return applied, nil
 }
 

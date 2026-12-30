@@ -22,6 +22,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
@@ -29,7 +30,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -138,36 +139,45 @@ func main() {
 	)
 	flag.StringVar(&repoURL, "repo", defaultCatalogRepo, "Git repository URL for community-operators-prod")
 	flag.StringVar(&sourceDir, "source-dir", "", "Optional local checkout of community-operators-prod (skips git clone)")
-	flag.StringVar(&outDir, "out-dir", "internal/lockfile", "Output directory containing lockfile.yaml and crds/")
-	flag.StringVar(&rbacOutFile, "rbac-out", "internal/controller/zz_generated_lockfile_rbac.go", "Generated Go file holding kubebuilder RBAC markers for delegated service rules")
-	flag.BoolVar(&fromLockfile, "from-lockfile", false, "Regenerate RBAC markers from existing out-dir/lockfile.yaml without syncing upstream")
+	flag.StringVar(&outDir, "out-dir", "internal/lockfile",
+		"Output directory containing lockfile.yaml and crds/")
+	flag.StringVar(&rbacOutFile, "rbac-out", "internal/controller/zz_generated_lockfile_rbac.go",
+		"Generated Go file holding kubebuilder RBAC markers for delegated service rules")
+	flag.BoolVar(&fromLockfile, "from-lockfile", false,
+		"Regenerate RBAC markers from existing out-dir/lockfile.yaml without syncing upstream")
 	flag.IntVar(&workers, "workers", 12, "Concurrent digest inspection workers")
 	flag.BoolVar(&skipDigest, "skip-digest-resolve", false, "Skip skopeo digest resolution (for offline testing only)")
 	flag.Parse()
 
 	if fromLockfile {
-		raw, err := os.ReadFile(filepath.Join(outDir, "lockfile.yaml"))
-		if err != nil {
-			fatalf("read lockfile.yaml: %v", err)
-		}
-		var lf lockfile.Lockfile
-		if err := yaml.Unmarshal(raw, &lf); err != nil {
-			fatalf("parse lockfile.yaml: %v", err)
-		}
-		if err := writeDelegatedRBACMarkers(rbacOutFile, &lf); err != nil {
-			fatalf("write delegated RBAC markers: %v", err)
-		}
-		fmt.Printf("Wrote %s from existing lockfile (%d services)\n", rbacOutFile, len(lf.Services))
+		runFromLockfile(outDir, rbacOutFile)
 		return
 	}
 
+	syncUpstreamCatalog(repoURL, sourceDir, outDir, rbacOutFile, workers, skipDigest)
+}
+
+func runFromLockfile(outDir, rbacOutFile string) {
+	raw, err := os.ReadFile(filepath.Join(outDir, "lockfile.yaml"))
+	if err != nil {
+		fatalf("read lockfile.yaml: %v", err)
+	}
+	var lf lockfile.Lockfile
+	if err := yaml.Unmarshal(raw, &lf); err != nil {
+		fatalf("parse lockfile.yaml: %v", err)
+	}
+	if err := writeDelegatedRBACMarkers(rbacOutFile, &lf); err != nil {
+		fatalf("write delegated RBAC markers: %v", err)
+	}
+	fmt.Printf("Wrote %s from existing lockfile (%d services)\n", rbacOutFile, len(lf.Services))
+}
+
+func syncUpstreamCatalog(repoURL, sourceDir, outDir, rbacOutFile string, workers int, skipDigest bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
-	var tmpDir string
 	if sourceDir == "" {
-		var err error
-		tmpDir, err = os.MkdirTemp("", "ack-lockfile-sync-*")
+		tmpDir, err := os.MkdirTemp("", "ack-lockfile-sync-*")
 		if err != nil {
 			fatalf("create temp dir: %v", err)
 		}
@@ -181,25 +191,7 @@ func main() {
 
 	commitSHA := gitHeadSHA(ctx, sourceDir)
 	operatorsDir := filepath.Join(sourceDir, "operators")
-	entries, err := os.ReadDir(operatorsDir)
-	if err != nil {
-		fatalf("read operators dir %s: %v", operatorsDir, err)
-	}
-
-	var pkgs []string
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		name := e.Name()
-		if strings.HasPrefix(name, "ack-") && strings.HasSuffix(name, "-controller") {
-			pkgs = append(pkgs, name)
-		}
-	}
-	sort.Strings(pkgs)
-	if len(pkgs) == 0 {
-		fatalf("no ack-*-controller packages found in %s", operatorsDir)
-	}
+	pkgs := discoverACKPackages(operatorsDir)
 	fmt.Printf("Found %d ACK packages in community-operators-prod (commit %s)\n", len(pkgs), shortSHA(commitSHA))
 
 	sharedCRDs := []string{
@@ -211,8 +203,52 @@ func main() {
 		"iamroleselectors.services.k8s.aws": true,
 	}
 
-	// Verify shared CRDs already exist in outDir/crds.
 	crdsDir := filepath.Join(outDir, "crds")
+	ensureSharedCRDs(crdsDir, sharedCRDs)
+
+	results := processAllPackages(ctx, operatorsDir, pkgs, sharedNames, workers, skipDigest)
+	lf, keepFiles, totalCRDs := writeSyncedCRDs(results, crdsDir, commitSHA, sharedCRDs, len(pkgs))
+	pruneStaleCRDs(crdsDir, keepFiles)
+
+	outBytes, err := yaml.Marshal(lf)
+	if err != nil {
+		fatalf("marshal lockfile: %v", err)
+	}
+	outPath := filepath.Join(outDir, "lockfile.yaml")
+	if err := os.WriteFile(outPath, outBytes, 0o644); err != nil {
+		fatalf("write %s: %v", outPath, err)
+	}
+	if err := writeDelegatedRBACMarkers(rbacOutFile, &lf); err != nil {
+		fatalf("write delegated RBAC markers: %v", err)
+	}
+
+	fmt.Printf("Wrote %s (%d services, %d service CRDs + %d shared CRDs) and %s\n",
+		outPath, len(lf.Services), totalCRDs, len(sharedCRDs), rbacOutFile)
+}
+
+func discoverACKPackages(operatorsDir string) []string {
+	entries, err := os.ReadDir(operatorsDir)
+	if err != nil {
+		fatalf("read operators dir %s: %v", operatorsDir, err)
+	}
+	var pkgs []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if strings.HasPrefix(name, "ack-") && strings.HasSuffix(name, "-controller") {
+			pkgs = append(pkgs, name)
+		}
+	}
+	slices.Sort(pkgs)
+	if len(pkgs) == 0 {
+		fatalf("no ack-*-controller packages found in %s", operatorsDir)
+	}
+	return pkgs
+}
+
+func ensureSharedCRDs(crdsDir string, sharedCRDs []string) {
 	if err := os.MkdirAll(crdsDir, 0o755); err != nil {
 		fatalf("mkdir %s: %v", crdsDir, err)
 	}
@@ -221,7 +257,16 @@ func main() {
 			fatalf("missing required shared CRD %s: %v", filepath.Join(crdsDir, sc), err)
 		}
 	}
+}
 
+func processAllPackages(
+	ctx context.Context,
+	operatorsDir string,
+	pkgs []string,
+	sharedNames map[string]bool,
+	workers int,
+	skipDigest bool,
+) []serviceParseResult {
 	results := make([]serviceParseResult, len(pkgs))
 	sem := make(chan struct{}, workers)
 	var wg sync.WaitGroup
@@ -235,21 +280,27 @@ func main() {
 		}(i, pkg)
 	}
 	wg.Wait()
+	return results
+}
 
+func writeSyncedCRDs(
+	results []serviceParseResult,
+	crdsDir, commitSHA string,
+	sharedCRDs []string,
+	svcCap int,
+) (lockfile.Lockfile, map[string]bool, int) {
 	lf := lockfile.Lockfile{
 		SchemaVersion: "v1",
 		SourceCommit:  commitSHA,
 		UpdatedAt:     time.Now().UTC().Format(time.RFC3339),
 		Cadence:       "weekly-with-cve-fast-track",
 		SharedCRDs:    sharedCRDs,
-		Services:      make(map[string]lockfile.ServiceEntry, len(pkgs)),
+		Services:      make(map[string]lockfile.ServiceEntry, svcCap),
 	}
-
-	keepFiles := make(map[string]bool)
+	keepFiles := make(map[string]bool, len(sharedCRDs))
 	for _, sc := range sharedCRDs {
 		keepFiles[sc] = true
 	}
-
 	var errs []string
 	totalCRDs := 0
 	for _, res := range results {
@@ -272,8 +323,10 @@ func main() {
 		}
 		os.Exit(1)
 	}
+	return lf, keepFiles, totalCRDs
+}
 
-	// Prune stale CRD files no longer referenced by lockfile.
+func pruneStaleCRDs(crdsDir string, keepFiles map[string]bool) {
 	existingCRDs, err := os.ReadDir(crdsDir)
 	if err != nil {
 		fatalf("read %s: %v", crdsDir, err)
@@ -285,21 +338,6 @@ func main() {
 			}
 		}
 	}
-
-	outBytes, err := yaml.Marshal(lf)
-	if err != nil {
-		fatalf("marshal lockfile: %v", err)
-	}
-	outPath := filepath.Join(outDir, "lockfile.yaml")
-	if err := os.WriteFile(outPath, outBytes, 0o644); err != nil {
-		fatalf("write %s: %v", outPath, err)
-	}
-	if err := writeDelegatedRBACMarkers(rbacOutFile, &lf); err != nil {
-		fatalf("write delegated RBAC markers: %v", err)
-	}
-
-	fmt.Printf("Wrote %s (%d services, %d service CRDs + %d shared CRDs) and %s\n",
-		outPath, len(lf.Services), totalCRDs, len(sharedCRDs), rbacOutFile)
 }
 
 // writeDelegatedRBACMarkers emits a generated Go file containing // +kubebuilder:rbac
@@ -344,7 +382,7 @@ func writeDelegatedRBACMarkers(outFile string, lf *lockfile.Lockfile) error {
 	for name := range lf.Services {
 		svcNames = append(svcNames, name)
 	}
-	sort.Strings(svcNames)
+	slices.Sort(svcNames)
 	for _, name := range svcNames {
 		entry := lf.Services[name]
 		if err := validateRules(entry.NamespaceRules, false); err != nil {
@@ -366,7 +404,7 @@ func writeDelegatedRBACMarkers(outFile string, lf *lockfile.Lockfile) error {
 			for v := range vSet {
 				verbs = append(verbs, v)
 			}
-			sort.Strings(verbs)
+			slices.Sort(verbs)
 			key := gvKey{group: g, verbs: strings.Join(verbs, ";")}
 			grouped[key] = append(grouped[key], res)
 		}
@@ -374,19 +412,20 @@ func writeDelegatedRBACMarkers(outFile string, lf *lockfile.Lockfile) error {
 
 	keys := make([]gvKey, 0, len(grouped))
 	for k := range grouped {
-		sort.Strings(grouped[k])
+		slices.Sort(grouped[k])
 		keys = append(keys, k)
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].group != keys[j].group {
-			return keys[i].group < keys[j].group
+	slices.SortFunc(keys, func(a, b gvKey) int {
+		if c := cmp.Compare(a.group, b.group); c != 0 {
+			return c
 		}
-		return keys[i].verbs < keys[j].verbs
+		return cmp.Compare(a.verbs, b.verbs)
 	})
 
 	var buf bytes.Buffer
 	buf.WriteString("// Code generated by cmd/lockfile-sync; DO NOT EDIT.\n")
-	buf.WriteString("// Delegated ClusterRole RBAC union for all ACK service controllers pinned in internal/lockfile/lockfile.yaml.\n")
+	buf.WriteString("// Delegated ClusterRole RBAC union for all ACK service controllers\n")
+	buf.WriteString("// pinned in internal/lockfile/lockfile.yaml.\n")
 	buf.WriteString("// Holding this explicit subset allows Kubernetes RBAC delegation without bind or escalate.\n\n")
 	buf.WriteString("package controller\n\n")
 	for _, k := range keys {
@@ -482,10 +521,11 @@ func processPackage(
 	if csv == nil {
 		return serviceParseResult{service: svc, err: fmt.Errorf("no ClusterServiceVersion found in %s", manifestsDir)}
 	}
-	if len(csv.Spec.Install.Spec.Deployments) == 0 || len(csv.Spec.Install.Spec.Deployments[0].Spec.Template.Spec.Containers) == 0 {
+	deploys := csv.Spec.Install.Spec.Deployments
+	if len(deploys) == 0 || len(deploys[0].Spec.Template.Spec.Containers) == 0 {
 		return serviceParseResult{service: svc, err: fmt.Errorf("CSV has no controller container")}
 	}
-	imageRef := csv.Spec.Install.Spec.Deployments[0].Spec.Template.Spec.Containers[0].Image
+	imageRef := deploys[0].Spec.Template.Spec.Containers[0].Image
 	if !skipDigest {
 		pinned, err := resolveImageDigest(ctx, imageRef)
 		if err != nil {
@@ -508,7 +548,7 @@ func processPackage(
 	if len(crdNames) == 0 {
 		return serviceParseResult{service: svc, err: fmt.Errorf("bundle defines no service CRDs")}
 	}
-	sort.Strings(crdNames)
+	slices.Sort(crdNames)
 
 	return serviceParseResult{
 		service: svc,
@@ -535,7 +575,7 @@ func resolveImageDigest(ctx context.Context, imageRef string) (string, error) {
 	}
 
 	var lastErr error
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := range 3 {
 		if attempt > 0 {
 			time.Sleep(time.Duration(attempt) * time.Second)
 		}

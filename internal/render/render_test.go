@@ -30,6 +30,8 @@ import (
 	"github.com/cuppett/ack-service-operator/internal/lockfile"
 )
 
+const testRegion = "us-east-2"
+
 func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
 	lf, err := lockfile.Load()
 	if err != nil {
@@ -44,7 +46,7 @@ func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
 		Spec: ackv1alpha1.ACKServiceControllerSpec{
 			Service:         "s3",
 			Mode:            ackv1alpha1.ActivationModeStaged,
-			Region:          "us-east-2",
+			Region:          testRegion,
 			WatchNamespaces: []string{"app-a", "app-b"},
 			IAM: ackv1alpha1.IAMConfig{
 				RoleARN: "arn:aws:iam::111122223333:role/ack-s3",
@@ -56,7 +58,7 @@ func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
 		Spec: ackv1alpha1.ACKServiceControllerSpec{
 			Service: "sqs",
 			Mode:    ackv1alpha1.ActivationModeActive,
-			Region:  "us-east-2",
+			Region:  testRegion,
 			IAM: ackv1alpha1.IAMConfig{
 				RoleARN:  "arn:aws:iam::111122223333:role/ack-sqs",
 				Audience: "sts.amazonaws.com",
@@ -117,7 +119,7 @@ func TestTenantRolesAcrossAll73Services(t *testing.T) {
 		t.Fatalf("read config/rbac/role.yaml: %v", err)
 	}
 	var mgrRole rbacv1.ClusterRole
-	for _, doc := range strings.Split(string(raw), "\n---") {
+	for doc := range strings.SplitSeq(string(raw), "\n---") {
 		doc = strings.TrimSpace(doc)
 		if doc == "" {
 			continue
@@ -157,7 +159,7 @@ func TestTenantRolesAcrossAll73Services(t *testing.T) {
 			Spec: ackv1alpha1.ACKServiceControllerSpec{
 				Service: svc,
 				Mode:    ackv1alpha1.ActivationModeStaged,
-				Region:  "us-east-2",
+				Region:  testRegion,
 				IAM:     ackv1alpha1.IAMConfig{RoleARN: "arn:aws:iam::111122223333:role/ack-" + svc},
 			},
 		}

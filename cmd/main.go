@@ -90,9 +90,11 @@ func main() {
 	flag.BoolVar(&enableHTTP2, "enable-http2", false,
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
 	flag.StringVar(&operatorNamespace, "operator-namespace", os.Getenv("OPERATOR_NAMESPACE"),
-		"Namespace where the umbrella manager runs and holds its leader-election lease (or set OPERATOR_NAMESPACE via Downward API).")
+		"Namespace where the umbrella manager runs and holds its leader-election lease "+
+			"(or set OPERATOR_NAMESPACE via Downward API).")
 	flag.StringVar(&controllersNamespace, "controllers-namespace", os.Getenv("CONTROLLERS_NAMESPACE"),
-		"Namespace where managed child ACK service controllers are deployed (defaults to ack-system; must differ from --operator-namespace).")
+		"Namespace where managed child ACK service controllers are deployed "+
+			"(defaults to ack-system; must differ from --operator-namespace).")
 
 	opts := zap.Options{
 		Development: true,
@@ -193,7 +195,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	setupLog.Info("Starting manager", "operatorNamespace", scope.OperatorNamespace, "controllersNamespace", scope.ControllersNamespace, "configValid", configErr == nil)
+	setupLog.Info("Starting manager",
+		"operatorNamespace", scope.OperatorNamespace,
+		"controllersNamespace", scope.ControllersNamespace,
+		"configValid", configErr == nil,
+	)
 	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)

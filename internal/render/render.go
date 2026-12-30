@@ -18,7 +18,8 @@ package render
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -41,6 +42,9 @@ const (
 	DefaultAudience  = "sts.amazonaws.com"
 	DefaultLogLevel  = "info"
 	DefaultFeatureGt = "ResourceAdoption=false,ReadOnlyResources=false"
+
+	ackSharedAPIGroup = "services.k8s.aws"
+	verbGet           = "get"
 )
 
 // Bundle holds all Kubernetes objects managed for one ACKServiceController instance.
@@ -226,7 +230,7 @@ func ForController(
 	for k := range cmData {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 	for _, k := range keys {
 		env = append(env, corev1.EnvVar{
 			Name: k,
@@ -376,14 +380,7 @@ func renderTenantRoles(
 	statusResSet := make(map[string]struct{})
 
 	for _, rule := range entry.ClusterRules {
-		hasOwnGroup := false
-		for _, g := range rule.APIGroups {
-			if g == ownGroup {
-				hasOwnGroup = true
-				break
-			}
-		}
-		if !hasOwnGroup {
+		if !slices.Contains(rule.APIGroups, ownGroup) {
 			continue
 		}
 		for _, res := range rule.Resources {
@@ -398,25 +395,28 @@ func renderTenantRoles(
 	mainRes := sortedKeys(mainResSet)
 	statusRes := sortedKeys(statusResSet)
 
+	editorVerbs := []string{"create", "delete", verbGet, "list", "patch", "update", "watch"}
+	viewerVerbs := []string{verbGet, "list", "watch"}
+
 	editorRules := []rbacv1.PolicyRule{
 		{
 			APIGroups: []string{ownGroup},
 			Resources: mainRes,
-			Verbs:     []string{"create", "delete", "get", "list", "patch", "update", "watch"},
+			Verbs:     slices.Clone(editorVerbs),
 		},
 	}
 	viewerRules := []rbacv1.PolicyRule{
 		{
 			APIGroups: []string{ownGroup},
 			Resources: mainRes,
-			Verbs:     []string{"get", "list", "watch"},
+			Verbs:     slices.Clone(viewerVerbs),
 		},
 	}
 	if len(statusRes) > 0 {
 		statusRule := rbacv1.PolicyRule{
 			APIGroups: []string{ownGroup},
 			Resources: statusRes,
-			Verbs:     []string{"get"},
+			Verbs:     []string{verbGet},
 		}
 		editorRules = append(editorRules, statusRule)
 		viewerRules = append(viewerRules, *statusRule.DeepCopy())
@@ -426,26 +426,26 @@ func renderTenantRoles(
 	// in their own namespace. IAMRoleSelector is intentionally excluded.
 	editorRules = append(editorRules,
 		rbacv1.PolicyRule{
-			APIGroups: []string{"services.k8s.aws"},
+			APIGroups: []string{ackSharedAPIGroup},
 			Resources: []string{"fieldexports"},
-			Verbs:     []string{"create", "delete", "get", "list", "patch", "update", "watch"},
+			Verbs:     slices.Clone(editorVerbs),
 		},
 		rbacv1.PolicyRule{
-			APIGroups: []string{"services.k8s.aws"},
+			APIGroups: []string{ackSharedAPIGroup},
 			Resources: []string{"fieldexports/status"},
-			Verbs:     []string{"get"},
+			Verbs:     []string{verbGet},
 		},
 	)
 	viewerRules = append(viewerRules,
 		rbacv1.PolicyRule{
-			APIGroups: []string{"services.k8s.aws"},
+			APIGroups: []string{ackSharedAPIGroup},
 			Resources: []string{"fieldexports"},
-			Verbs:     []string{"get", "list", "watch"},
+			Verbs:     slices.Clone(viewerVerbs),
 		},
 		rbacv1.PolicyRule{
-			APIGroups: []string{"services.k8s.aws"},
+			APIGroups: []string{ackSharedAPIGroup},
 			Resources: []string{"fieldexports/status"},
-			Verbs:     []string{"get"},
+			Verbs:     []string{verbGet},
 		},
 	)
 
@@ -476,7 +476,7 @@ func sortedKeys(m map[string]struct{}) []string {
 	for k := range m {
 		out = append(out, k)
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }
 
@@ -498,9 +498,7 @@ func copyMap(in map[string]string) map[string]string {
 		return nil
 	}
 	out := make(map[string]string, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
+	maps.Copy(out, in)
 	return out
 }
 

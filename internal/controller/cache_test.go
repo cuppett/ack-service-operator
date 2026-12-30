@@ -67,16 +67,16 @@ var _ = Describe("Manager cache scoping", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, secret) })
 
 		makeDep := func(ns, name string, managed bool) *appsv1.Deployment {
-			lbls := map[string]string{"app": name}
+			lbls := map[string]string{testAppLabel: name}
 			if managed {
 				lbls[overlap.ManagedByLabel] = render.ManagedByValue
 			}
 			return &appsv1.Deployment{
 				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name, Labels: lbls},
 				Spec: appsv1.DeploymentSpec{
-					Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": name}},
+					Selector: &metav1.LabelSelector{MatchLabels: map[string]string{testAppLabel: name}},
 					Template: corev1.PodTemplateSpec{
-						ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"app": name}},
+						ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{testAppLabel: name}},
 						Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "c", Image: "busybox"}}},
 					},
 				},

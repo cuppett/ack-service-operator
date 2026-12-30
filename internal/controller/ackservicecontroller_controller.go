@@ -19,6 +19,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -105,7 +106,7 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 		if err := r.Update(ctx, &cr); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{Requeue: true}, nil
+		return ctrl.Result{RequeueAfter: time.Second}, nil
 	}
 
 	entry, ok := r.Lockfile.Lookup(cr.Spec.Service)
@@ -255,9 +256,7 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		if sa.Annotations == nil {
 			sa.Annotations = map[string]string{}
 		}
-		for k, v := range b.ServiceAccount.Annotations {
-			sa.Annotations[k] = v
-		}
+		maps.Copy(sa.Annotations, b.ServiceAccount.Annotations)
 		return controllerutil.SetControllerReference(cr, sa, r.Scheme)
 	}); err != nil {
 		return fmt.Errorf("reconcile ServiceAccount %s: %w", sa.Name, err)

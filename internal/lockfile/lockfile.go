@@ -20,7 +20,7 @@ import (
 	"embed"
 	"fmt"
 	"path"
-	"sort"
+	"slices"
 	"strings"
 
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -118,7 +118,7 @@ func (l *Lockfile) SupportedServices() []string {
 	for name := range l.Services {
 		names = append(names, name)
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 	return names
 }
 
