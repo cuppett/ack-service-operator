@@ -31,7 +31,6 @@ import (
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -44,8 +43,6 @@ import (
 	"github.com/cuppett/ack-service-operator/internal/overlap"
 	// +kubebuilder:scaffold:imports
 )
-
-const defaultControllersNamespace = "ack-system"
 
 var (
 	scheme   = runtime.NewScheme()
@@ -105,25 +102,21 @@ func main() {
 
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
 
-	if operatorNamespace == "" {
-		setupLog.Error(nil, "operator namespace is required: pass --operator-namespace or set OPERATOR_NAMESPACE")
-		os.Exit(1)
-	}
-	if controllersNamespace == "" {
-		controllersNamespace = defaultControllersNamespace
-	}
-	if controllersNamespace == operatorNamespace {
-		setupLog.Error(nil, "operator-namespace and controllers-namespace must be distinct to isolate manager and child controllers",
-			"operatorNamespace", operatorNamespace, "controllersNamespace", controllersNamespace)
-		os.Exit(1)
+	scope, configErr := resolveNamespaceScope(operatorNamespace, controllersNamespace)
+	if configErr != nil {
+		setupLog.Error(configErr, "Invalid namespace configuration; starting manager without controllers or watches")
 	}
 
-	lf, err := lockfile.Load()
-	if err != nil {
-		setupLog.Error(err, "Failed to load embedded ACK lockfile")
-		os.Exit(1)
+	var lf *lockfile.Lockfile
+	if configErr == nil {
+		var err error
+		lf, err = lockfile.Load()
+		if err != nil {
+			setupLog.Error(err, "Failed to load embedded ACK lockfile")
+			os.Exit(1)
+		}
+		setupLog.Info("Loaded embedded ACK lockfile", "services", lf.SupportedServices(), "updatedAt", lf.UpdatedAt)
 	}
-	setupLog.Info("Loaded embedded ACK lockfile", "services", lf.SupportedServices(), "updatedAt", lf.UpdatedAt)
 
 	disableHTTP2 := func(c *tls.Config) {
 		setupLog.Info("Disabling HTTP/2")
@@ -158,50 +151,49 @@ func main() {
 		metricsServerOptions.KeyName = metricsCertKey
 	}
 
-	cacheOpts, clientCacheOpts := controller.BuildCacheOptions(controllersNamespace)
+	mgrOpts := ctrl.Options{
+		Scheme:                 scheme,
+		Metrics:                metricsServerOptions,
+		WebhookServer:          webhookServer,
+		HealthProbeBindAddress: probeAddr,
+	}
+	if configErr == nil {
+		cacheOpts, clientCacheOpts := controller.BuildCacheOptions(scope.ControllersNamespace)
+		mgrOpts.LeaderElection = enableLeaderElection
+		mgrOpts.LeaderElectionID = "aa2e9344.cuppett.dev"
+		mgrOpts.LeaderElectionNamespace = scope.OperatorNamespace
+		mgrOpts.Cache = cacheOpts
+		mgrOpts.Client = client.Options{Cache: clientCacheOpts}
+	}
 
-	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
-		Scheme:                  scheme,
-		Metrics:                 metricsServerOptions,
-		WebhookServer:           webhookServer,
-		HealthProbeBindAddress:  probeAddr,
-		LeaderElection:          enableLeaderElection,
-		LeaderElectionID:        "aa2e9344.cuppett.dev",
-		LeaderElectionNamespace: operatorNamespace,
-		Cache:                   cacheOpts,
-		Client: client.Options{
-			Cache: clientCacheOpts,
-		},
-	})
+	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), mgrOpts)
 	if err != nil {
 		setupLog.Error(err, "Failed to start manager")
 		os.Exit(1)
 	}
 
-	if err := (&controller.ACKServiceControllerReconciler{
-		Client:               mgr.GetClient(),
-		Scheme:               mgr.GetScheme(),
-		OperatorNamespace:    operatorNamespace,
-		ControllersNamespace: controllersNamespace,
-		Lockfile:             lf,
-		OverlapDetector:      &overlap.Detector{Client: mgr.GetAPIReader()},
-		CRDApplier:           &crds.Applier{Client: mgr.GetClient(), Lockfile: lf},
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "Failed to create controller", "controller", "ackservicecontroller")
-		os.Exit(1)
+	if configErr == nil {
+		if err := (&controller.ACKServiceControllerReconciler{
+			Client:               mgr.GetClient(),
+			Scheme:               mgr.GetScheme(),
+			OperatorNamespace:    scope.OperatorNamespace,
+			ControllersNamespace: scope.ControllersNamespace,
+			Lockfile:             lf,
+			OverlapDetector:      &overlap.Detector{Client: mgr.GetAPIReader()},
+			CRDApplier:           &crds.Applier{Client: mgr.GetClient(), Lockfile: lf},
+		}).SetupWithManager(mgr); err != nil {
+			setupLog.Error(err, "Failed to create controller", "controller", "ackservicecontroller")
+			os.Exit(1)
+		}
 	}
 	// +kubebuilder:scaffold:builder
 
-	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
-		setupLog.Error(err, "Failed to set up health check")
-		os.Exit(1)
-	}
-	if err := mgr.AddReadyzCheck("readyz", healthz.Ping); err != nil {
-		setupLog.Error(err, "Failed to set up ready check")
+	if err := addHealthChecks(mgr, namespaceConfigChecker(configErr)); err != nil {
+		setupLog.Error(err, "Failed to set up health checks")
 		os.Exit(1)
 	}
 
-	setupLog.Info("Starting manager", "operatorNamespace", operatorNamespace, "controllersNamespace", controllersNamespace)
+	setupLog.Info("Starting manager", "operatorNamespace", scope.OperatorNamespace, "controllersNamespace", scope.ControllersNamespace, "configValid", configErr == nil)
 	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)

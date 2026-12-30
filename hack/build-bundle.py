@@ -179,7 +179,7 @@ def main():
                                                     {"name": "health", "containerPort": 8081, "protocol": "TCP"},
                                                 ],
                                                 "livenessProbe": {
-                                                    "httpGet": {"path": "/healthz", "port": 8081},
+                                                    "httpGet": {"path": "/healthz/live", "port": 8081},
                                                     "initialDelaySeconds": 15,
                                                     "periodSeconds": 20,
                                                 },

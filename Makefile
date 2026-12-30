@@ -110,7 +110,7 @@ lint-config: golangci-lint ## Verify golangci-lint linter configuration
 
 .PHONY: build
 build: manifests generate fmt vet ## Build manager binary.
-	go build -o bin/manager cmd/main.go
+	go build -o bin/manager ./cmd
 
 .PHONY: sync-lockfile
 sync-lockfile: ## Sync all ACK service controllers from community-operators-prod into internal/lockfile/ and refresh RBAC manifests.
