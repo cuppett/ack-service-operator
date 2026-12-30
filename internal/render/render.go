@@ -175,6 +175,8 @@ func ForControllerWithOptions(
 	}
 	watchNS := strings.Join(cr.Spec.WatchNamespaces, ",")
 
+	maxConcurrentSyncs := max(workload.MaxConcurrentSyncs, 1)
+
 	cmData := map[string]string{
 		"AWS_REGION":                             cr.Spec.Region,
 		"AWS_ENDPOINT_URL":                       workload.EndpointURL,
@@ -184,7 +186,7 @@ func ForControllerWithOptions(
 		"ACK_WATCH_NAMESPACE":                    watchNS,
 		"ENABLE_LEADER_ELECTION":                 strconv.FormatBool(workload.LeaderElection == ackv1alpha1.FeatureStateEnabled),
 		"LEADER_ELECTION_NAMESPACE":              namespace,
-		"RECONCILE_DEFAULT_MAX_CONCURRENT_SYNCS": "1",
+		"RECONCILE_DEFAULT_MAX_CONCURRENT_SYNCS": strconv.Itoa(int(maxConcurrentSyncs)),
 		"FEATURE_GATES":                          featureGates,
 		"ENABLE_CARM":                            strconv.FormatBool(workload.CARM == ackv1alpha1.FeatureStateEnabled),
 		"LAZY_BIND_RECONCILERS":                  "false",
@@ -350,6 +352,27 @@ func ForControllerWithOptions(
 		}
 	}
 
+	podLabels := make(map[string]string, len(workload.PodLabels)+len(labels))
+	maps.Copy(podLabels, workload.PodLabels)
+	maps.Copy(podLabels, labels)
+
+	podAnnotations := make(map[string]string, len(workload.PodAnnotations)+2)
+	maps.Copy(podAnnotations, workload.PodAnnotations)
+	podAnnotations["openshift.io/required-scc"] = "restricted-v2"
+	podAnnotations[ConfigHashAnnotation] = configDataHash(hashInputs)
+
+	var tolerations []corev1.Toleration
+	if len(workload.Tolerations) > 0 {
+		tolerations = make([]corev1.Toleration, len(workload.Tolerations))
+		for i := range workload.Tolerations {
+			tolerations[i] = *workload.Tolerations[i].DeepCopy()
+		}
+	}
+	var affinity *corev1.Affinity
+	if workload.Affinity != nil {
+		affinity = workload.Affinity.DeepCopy()
+	}
+
 	dep := &appsv1.Deployment{
 		Name:      baseName,
 		Namespace: namespace,
@@ -362,15 +385,15 @@ func ForControllerWithOptions(
 			},
 			Template: corev1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{
-					Labels: copyMap(labels),
-					Annotations: map[string]string{
-						"openshift.io/required-scc": "restricted-v2",
-						ConfigHashAnnotation:        configDataHash(hashInputs),
-					},
+					Labels:      podLabels,
+					Annotations: podAnnotations,
 				},
 				Spec: corev1.PodSpec{
 					ServiceAccountName:        baseName,
 					NodeSelector:              copyMap(workload.NodeSelector),
+					Tolerations:               tolerations,
+					Affinity:                  affinity,
+					PriorityClassName:         workload.PriorityClassName,
 					TopologySpreadConstraints: spreadConstraints,
 					Volumes:                   caVolumes,
 					SecurityContext: &corev1.PodSecurityContext{

@@ -193,6 +193,46 @@ type WorkloadConfig struct {
 	// +kubebuilder:validation:MaxProperties=32
 	NodeSelector map[string]string `json:"nodeSelector,omitempty"`
 
+	// tolerations allow scheduling the child controller Pod onto tainted nodes
+	// (for example OpenShift infra nodes).
+	// +optional
+	// +listType=atomic
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=32
+	Tolerations []corev1.Toleration `json:"tolerations,omitempty"`
+
+	// affinity sets Pod node/pod affinity and anti-affinity rules for the child controller.
+	// +optional
+	Affinity *corev1.Affinity `json:"affinity,omitempty"`
+
+	// priorityClassName assigns a Kubernetes PriorityClass to the child controller Pod.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	PriorityClassName string `json:"priorityClassName,omitempty"`
+
+	// podAnnotations adds extra annotations to the child controller Pod template.
+	// Reserved operator annotations (openshift.io/required-scc, ack.cuppett.dev/config-hash)
+	// are always preserved by the operator.
+	// +optional
+	// +kubebuilder:validation:MinProperties=1
+	// +kubebuilder:validation:MaxProperties=32
+	PodAnnotations map[string]string `json:"podAnnotations,omitempty"`
+
+	// podLabels adds extra labels to the child controller Pod template.
+	// Reserved operator selector labels are always preserved by the operator.
+	// +optional
+	// +kubebuilder:validation:MinProperties=1
+	// +kubebuilder:validation:MaxProperties=32
+	PodLabels map[string]string `json:"podLabels,omitempty"`
+
+	// maxConcurrentSyncs sets RECONCILE_DEFAULT_MAX_CONCURRENT_SYNCS for the child ACK controller.
+	// +optional
+	// +default=1
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=32
+	MaxConcurrentSyncs int32 `json:"maxConcurrentSyncs,omitempty"`
+
 	// resources overrides container CPU/memory requests and limits.
 	// +optional
 	Resources *corev1.ResourceRequirements `json:"resources,omitempty"`

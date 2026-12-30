@@ -378,3 +378,54 @@ func TestProxyInheritanceOverrideAndTrustedCA(t *testing.T) {
 		t.Errorf("unexpected explicit CA volume: %+v", b2.Deployment.Spec.Template.Spec.Volumes)
 	}
 }
+
+func TestSchedulingAndRuntimeKnobsPreserveProtectedMetadata(t *testing.T) {
+	lf, err := lockfile.Load()
+	if err != nil {
+		t.Fatalf("load lockfile: %v", err)
+	}
+	s3Entry, _ := lf.Lookup("s3")
+	cr := &ackv1alpha1.ACKServiceController{
+		Name: "s3",
+		Spec: ackv1alpha1.ACKServiceControllerSpec{
+			Service: "s3",
+			Mode:    ackv1alpha1.ActivationModeActive,
+			Region:  testRegion,
+			IAM:     ackv1alpha1.IAMConfig{RoleARN: testS3RoleARN},
+			Workload: &ackv1alpha1.WorkloadConfig{
+				PriorityClassName:  "system-cluster-critical",
+				MaxConcurrentSyncs: 8,
+				Tolerations: []corev1.Toleration{
+					{Key: "node-role.kubernetes.io/infra", Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoSchedule},
+				},
+				Affinity: &corev1.Affinity{
+					NodeAffinity: &corev1.NodeAffinity{},
+				},
+				PodLabels: map[string]string{
+					"team":                    "platform",
+					"ack.cuppett.dev/service": "spoofed",
+				},
+				PodAnnotations: map[string]string{
+					"custom.io/note":            "ok",
+					"openshift.io/required-scc": "privileged",
+				},
+			},
+		},
+	}
+
+	b := ForController(cr, s3Entry, "ack-system", 1)
+	if b.ConfigMap.Data["RECONCILE_DEFAULT_MAX_CONCURRENT_SYNCS"] != "8" {
+		t.Errorf("expected maxConcurrentSyncs=8, got %q", b.ConfigMap.Data["RECONCILE_DEFAULT_MAX_CONCURRENT_SYNCS"])
+	}
+	podSpec := b.Deployment.Spec.Template.Spec
+	if podSpec.PriorityClassName != "system-cluster-critical" || len(podSpec.Tolerations) != 1 || podSpec.Affinity == nil {
+		t.Errorf("scheduling knobs not rendered cleanly: %+v", podSpec)
+	}
+	tpl := b.Deployment.Spec.Template
+	if tpl.Labels["team"] != "platform" || tpl.Labels[ServiceLabel] != "s3" {
+		t.Errorf("podLabels merged improperly or allowed protected label spoof: %+v", tpl.Labels)
+	}
+	if tpl.Annotations["custom.io/note"] != "ok" || tpl.Annotations["openshift.io/required-scc"] != "restricted-v2" {
+		t.Errorf("podAnnotations merged improperly or allowed SCC spoof: %+v", tpl.Annotations)
+	}
+}
