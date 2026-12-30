@@ -46,18 +46,24 @@ spec:
   - Cluster-wide (`CSV clusterPermissions`): read-only `deployments: [list]` for the overlap guard, non-deleting CRD SSA, and the delegated `*.services.k8s.aws` union (zero `bind`, `escalate`, or `*`).
 - **Manager egress lock-down:** Apply `config/network-policy/manager-egress-policy.yaml` in `ack-service-operator-system` to restrict manager egress to Kubernetes API server + DNS only (zero internet/AWS egress).
 
-## Development
+## Releases & OLM Catalog
+
+Tagging a semantic release (`git tag -s v0.1.0 && git push origin v0.1.0`) runs `.github/workflows/release.yml`, which verifies build/tests/linters and publishes:
+
+- **Manager (`linux/amd64`, `linux/arm64`, Red Hat Hardened Images `hi/static`):** `ghcr.io/cuppett/ack-service-operator:vX.Y.Z`
+- **OLM Bundle (`registry+v1`, AWS ACK SVG icon, 74 `relatedImages`):** `ghcr.io/cuppett/ack-service-operator-bundle:vX.Y.Z`
+- **File-Based Catalog (`linux/amd64`, `linux/arm64`, `opm validate` gated):** `ghcr.io/cuppett/ack-service-operator-catalog:vX.Y.Z` & `:latest`
+- **SLSA build provenance attestations** for all three images plus a GitHub Release attaching `ack-service-operator-install.yaml`, `catalog-index.yaml`, and `lockfile.yaml`.
+
+### Development
 
 ```sh
-make manifests generate vet build test
+make manifests generate vet build test lint-api
 ```
 
-To build an OLM `registry+v1` bundle without `operator-sdk`:
+To generate an OLM `registry+v1` bundle and validated FBC catalog locally:
 
 ```sh
-python3 hack/build-bundle.py 0.1.0 <registry>/ack-service-operator@sha256:<digest>
+python3 hack/build-bundle.py 0.1.0 <registry>/ack-service-operator@sha256:<digest> dist/bundle
+python3 hack/build-catalog.py --version 0.1.0 --bundle-ref <registry>/ack-service-operator-bundle@sha256:<digest> --out-dir dist/catalog
 ```
-
-## Design Notes & Evidence
-
-Full architecture, live ROSA HCP S3/SQS handoff results, CRD ownership analysis, and upstream roadmap live in `~/Nextcloud/Projects/ack-umbrella-operator/`.

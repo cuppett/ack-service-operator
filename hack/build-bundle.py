@@ -2,13 +2,16 @@
 """Generate an SDK-free registry+v1 OLM bundle compatible with classic OLM and OLM v1.
 
 Usage:
-  python3 hack/build-bundle.py VERSION MANAGER_IMAGE@sha256:... [OUT_DIR]
+  python3 hack/build-bundle.py VERSION MANAGER_IMAGE@sha256:... [OUT_DIR] [REPLACES_CSV]
 
 Reads:
   - config/crd/bases/ack.cuppett.dev_ackservicecontrollers.yaml
   - config/rbac/role.yaml
+  - config/assets/aws-ack-icon.svg
   - internal/lockfile/lockfile.yaml (populates spec.relatedImages)
 """
+import base64
+import datetime
 import json
 import pathlib
 import re
@@ -17,6 +20,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+REPO_URL = "https://github.com/cuppett/ack-service-operator"
 
 
 def yq_json_docs(path: pathlib.Path):
@@ -53,7 +57,8 @@ def main():
     crd_path = ROOT / "config" / "crd" / "bases" / "ack.cuppett.dev_ackservicecontrollers.yaml"
     rbac_path = ROOT / "config" / "rbac" / "role.yaml"
     lock_path = ROOT / "internal" / "lockfile" / "lockfile.yaml"
-    for p in (crd_path, rbac_path, lock_path):
+    icon_path = ROOT / "config" / "assets" / "aws-ack-icon.svg"
+    for p in (crd_path, rbac_path, lock_path, icon_path):
         if not p.exists():
             sys.exit(f"missing required input {p}; run `make manifests` first")
 
@@ -69,6 +74,7 @@ def main():
     if not cluster_rules or not namespace_rules:
         sys.exit("expected both ClusterRole and Role in config/rbac/role.yaml")
     lock = yq_json_docs(lock_path)[0]
+    icon_b64 = base64.b64encode(icon_path.read_bytes()).decode("ascii")
 
     if out.exists():
         shutil.rmtree(out)
@@ -92,6 +98,25 @@ def main():
     for svc in sorted(lock["services"]):
         related_images.append({"name": f"ack-{svc}-controller", "image": lock["services"][svc]["image"]})
 
+    alm_examples = [
+        {
+            "apiVersion": "ack.cuppett.dev/v1alpha1",
+            "kind": "ACKServiceController",
+            "metadata": {"name": "s3"},
+            "spec": {
+                "service": "s3",
+                "mode": "Staged",
+                "region": "us-east-2",
+                "iam": {
+                    "roleARN": "arn:aws:iam::111122223333:role/ack-s3-controller",
+                    "audience": "sts.amazonaws.com",
+                },
+                "crdManagement": {"mode": "Apply"},
+                "workload": {"logLevel": "info", "carm": "Disabled"},
+            },
+        }
+    ]
+
     labels = {
         "control-plane": "controller-manager",
         "app.kubernetes.io/name": pkg,
@@ -102,18 +127,37 @@ def main():
         "metadata": {
             "name": csv_name,
             "annotations": {
+                "alm-examples": json.dumps(alm_examples),
                 "capabilities": "Basic Install",
                 "categories": "Cloud Provider",
                 "containerImage": manager_img,
+                "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "description": "Manages independent upstream AWS Controllers for Kubernetes (ACK) service controllers with per-service STS IAM roles.",
                 "operatorframework.io/suggested-namespace": "ack-service-operator-system",
+                "repository": REPO_URL,
+                "support": "Community",
             },
         },
         "spec": {
             "version": version,
             "displayName": "ACK Service Operator",
             "description": "Manages independent upstream AWS Controllers for Kubernetes (ACK) service controllers in ack-system from a hardened manager in ack-service-operator-system.",
+            "icon": [
+                {
+                    "base64data": icon_b64,
+                    "mediatype": "image/svg+xml",
+                }
+            ],
+            "keywords": ["aws", "ack", "cloud", "sts", "irsa"],
+            "links": [
+                {"name": "Repository", "url": REPO_URL},
+                {"name": "AWS Controllers for Kubernetes", "url": "https://aws-controllers-k8s.github.io/community/"},
+            ],
+            "maintainers": [
+                {"name": "Stephen Cuppett", "email": "scuppett@redhat.com"},
+            ],
             "maturity": "alpha",
-            "provider": {"name": "Community"},
+            "provider": {"name": "Community", "url": REPO_URL},
             "installModes": [
                 {"type": "OwnNamespace", "supported": True},
                 {"type": "SingleNamespace", "supported": False},
@@ -235,9 +279,18 @@ def main():
     }
     (out / "metadata" / "annotations.yaml").write_text(json.dumps({"annotations": annotations}, indent=2) + "\n")
 
-    containerfile = "FROM scratch\n" + "".join(
-        f'LABEL {k}="{v}"\n' for k, v in annotations.items()
-    ) + "COPY manifests /manifests\nCOPY metadata /metadata\n"
+    oci_labels = {
+        "org.opencontainers.image.source": REPO_URL,
+        "org.opencontainers.image.title": f"{pkg}-bundle",
+        "org.opencontainers.image.version": f"v{version}",
+        "org.opencontainers.image.description": "OLM registry+v1 bundle for ack-service-operator",
+    }
+    all_labels = {**annotations, **oci_labels}
+    containerfile = (
+        "FROM scratch\n"
+        + "".join(f'LABEL {k}="{v}"\n' for k, v in all_labels.items())
+        + "COPY manifests /manifests\nCOPY metadata /metadata\n"
+    )
     (out / "Containerfile").write_text(containerfile)
     print(f"Generated OLM bundle {csv_name} at {out} ({len(related_images)} relatedImages)")
 
