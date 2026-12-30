@@ -25,6 +25,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
@@ -177,7 +178,7 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 			requeueAfter = requeueBlockedInterval
 			setCondition(&cr, ackv1alpha1.ConditionOverlapClear, metav1.ConditionFalse, "LegacyInstallationPresent", overlapRes.Reason)
 		} else {
-			desiredReplicas = 1
+			desiredReplicas = desiredActiveReplicas(&cr)
 			setCondition(&cr, ackv1alpha1.ConditionOverlapClear, metav1.ConditionTrue, "NoLegacyWriter",
 				fmt.Sprintf("no competing %s installation detected", entry.LegacyPackage))
 		}
@@ -205,10 +206,12 @@ func (r *ACKServiceControllerReconciler) Reconcile(ctx context.Context, req ctrl
 	case blockingReason != "":
 		setCondition(&cr, ackv1alpha1.ConditionDeploymentAvailable, metav1.ConditionFalse, "Blocked", blockingReason)
 		setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionFalse, "Blocked", blockingReason)
-	case desiredReplicas == 1:
+	case desiredReplicas >= 1:
 		if liveDep.Status.AvailableReplicas >= 1 && liveDep.Status.ObservedGeneration >= liveDep.Generation {
-			setCondition(&cr, ackv1alpha1.ConditionDeploymentAvailable, metav1.ConditionTrue, "Available", "managed ACK controller Deployment is available")
-			setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionTrue, "Active", "managed ACK controller is running")
+			msg := fmt.Sprintf("managed ACK controller is running (%d/%d replicas available)",
+				liveDep.Status.AvailableReplicas, desiredReplicas)
+			setCondition(&cr, ackv1alpha1.ConditionDeploymentAvailable, metav1.ConditionTrue, "Available", msg)
+			setCondition(&cr, ackv1alpha1.ConditionReady, metav1.ConditionTrue, "Active", msg)
 		} else {
 			requeueAfter = requeueStartingWait
 			setCondition(&cr, ackv1alpha1.ConditionDeploymentAvailable, metav1.ConditionFalse, "Starting", "waiting for managed ACK controller Deployment to become available")
@@ -329,7 +332,40 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		return fmt.Errorf("reconcile Deployment %s: %w", dep.Name, err)
 	}
 
+	if b.PodDisruptionBudget != nil {
+		pdb := &policyv1.PodDisruptionBudget{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      b.PodDisruptionBudget.Name,
+				Namespace: b.PodDisruptionBudget.Namespace,
+			},
+		}
+		if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, pdb, func() error {
+			pdb.Labels = b.PodDisruptionBudget.Labels
+			pdb.Spec = b.PodDisruptionBudget.Spec
+			return controllerutil.SetControllerReference(cr, pdb, r.Scheme)
+		}); err != nil {
+			return fmt.Errorf("reconcile PodDisruptionBudget %s: %w", pdb.Name, err)
+		}
+	} else {
+		stalePDB := &policyv1.PodDisruptionBudget{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      b.Deployment.Name,
+				Namespace: b.Deployment.Namespace,
+			},
+		}
+		if err := r.Delete(ctx, stalePDB); err != nil && !apierrors.IsNotFound(err) {
+			return fmt.Errorf("delete stale PodDisruptionBudget %s: %w", stalePDB.Name, err)
+		}
+	}
+
 	return nil
+}
+
+func desiredActiveReplicas(cr *ackv1alpha1.ACKServiceController) int32 {
+	if cr.Spec.Workload != nil && cr.Spec.Workload.Replicas >= 1 {
+		return cr.Spec.Workload.Replicas
+	}
+	return 1
 }
 
 // reconcileDelete removes only umbrella-managed child workloads and RBAC.
@@ -344,6 +380,7 @@ func (r *ACKServiceControllerReconciler) reconcileDelete(ctx context.Context, cr
 
 	targetNS := r.targetNamespace()
 	toDelete := []client.Object{
+		&policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
 		&appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: baseName, Namespace: targetNS}},
 		&rbacv1.ClusterRoleBinding{ObjectMeta: metav1.ObjectMeta{Name: baseName}},
 		&rbacv1.ClusterRole{ObjectMeta: metav1.ObjectMeta{Name: baseName}},
@@ -382,6 +419,7 @@ func (r *ACKServiceControllerReconciler) SetupWithManager(mgr ctrl.Manager) erro
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&ackv1alpha1.ACKServiceController{}).
 		Owns(&appsv1.Deployment{}).
+		Owns(&policyv1.PodDisruptionBudget{}).
 		Owns(&corev1.ServiceAccount{}).
 		Owns(&corev1.ConfigMap{}).
 		Owns(&rbacv1.Role{}).

@@ -22,6 +22,8 @@ import (
 	"strings"
 	"testing"
 
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
@@ -196,5 +198,70 @@ func TestTenantRolesAcrossAll73Services(t *testing.T) {
 				t.Errorf("%s missing services.k8s.aws/fieldexports rule", role.Name)
 			}
 		}
+	}
+}
+
+func TestForControllerHighAvailability(t *testing.T) {
+	lf, err := lockfile.Load()
+	if err != nil {
+		t.Fatalf("load lockfile: %v", err)
+	}
+	const svcRDS = "rds"
+	rdsEntry, _ := lf.Lookup(svcRDS)
+
+	singleCR := &ackv1alpha1.ACKServiceController{
+		ObjectMeta: metav1.ObjectMeta{Name: svcRDS},
+		Spec: ackv1alpha1.ACKServiceControllerSpec{
+			Service: svcRDS,
+			Mode:    ackv1alpha1.ActivationModeActive,
+			Region:  testRegion,
+			IAM:     ackv1alpha1.IAMConfig{RoleARN: "arn:aws:iam::111122223333:role/ack-rds"},
+		},
+	}
+	bSingle := ForController(singleCR, rdsEntry, "ack-system", 1)
+	if bSingle.Deployment.Spec.Strategy.Type != appsv1.RecreateDeploymentStrategyType {
+		t.Errorf("expected Recreate strategy for single non-elected replica, got %s", bSingle.Deployment.Spec.Strategy.Type)
+	}
+	if len(bSingle.Deployment.Spec.Template.Spec.TopologySpreadConstraints) != 0 {
+		t.Errorf("expected no topologySpreadConstraints for 1 replica")
+	}
+	if bSingle.PodDisruptionBudget != nil {
+		t.Errorf("expected nil PodDisruptionBudget for 1 replica")
+	}
+
+	haCR := &ackv1alpha1.ACKServiceController{
+		ObjectMeta: metav1.ObjectMeta{Name: svcRDS},
+		Spec: ackv1alpha1.ACKServiceControllerSpec{
+			Service: svcRDS,
+			Mode:    ackv1alpha1.ActivationModeActive,
+			Region:  testRegion,
+			IAM:     ackv1alpha1.IAMConfig{RoleARN: "arn:aws:iam::111122223333:role/ack-rds"},
+			Workload: &ackv1alpha1.WorkloadConfig{
+				Replicas:             2,
+				LeaderElection:       ackv1alpha1.FeatureStateEnabled,
+				TopologySpreadPolicy: ackv1alpha1.TopologySpreadDoNotSchedule,
+			},
+		},
+	}
+	bHA := ForController(haCR, rdsEntry, "ack-system", 2)
+	if bHA.Deployment.Spec.Strategy.Type != appsv1.RollingUpdateDeploymentStrategyType {
+		t.Errorf("expected RollingUpdate strategy for HA, got %s", bHA.Deployment.Spec.Strategy.Type)
+	}
+	if bHA.ConfigMap.Data["ENABLE_LEADER_ELECTION"] != "true" {
+		t.Errorf("expected ENABLE_LEADER_ELECTION=true for HA")
+	}
+	tsc := bHA.Deployment.Spec.Template.Spec.TopologySpreadConstraints
+	if len(tsc) != 2 {
+		t.Fatalf("expected 2 topologySpreadConstraints (zone + hostname), got %d", len(tsc))
+	}
+	if tsc[0].TopologyKey != corev1.LabelTopologyZone || tsc[0].WhenUnsatisfiable != corev1.DoNotSchedule {
+		t.Errorf("unexpected zone constraint: %+v", tsc[0])
+	}
+	if tsc[1].TopologyKey != corev1.LabelHostname || tsc[1].WhenUnsatisfiable != corev1.DoNotSchedule {
+		t.Errorf("unexpected hostname constraint: %+v", tsc[1])
+	}
+	if bHA.PodDisruptionBudget == nil || bHA.PodDisruptionBudget.Spec.MinAvailable == nil ||
+		bHA.PodDisruptionBudget.Spec.MinAvailable.IntVal != 1 {
+		t.Errorf("expected PodDisruptionBudget with minAvailable=1, got %+v", bHA.PodDisruptionBudget)
 	}
 }

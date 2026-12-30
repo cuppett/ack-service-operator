@@ -70,6 +70,19 @@ const (
 	LogLevelError LogLevel = "error"
 )
 
+// TopologySpreadPolicy controls how pod topology spread constraints handle
+// clusters where a zone or host skew constraint cannot be satisfied.
+// +kubebuilder:validation:Enum=ScheduleAnyway;DoNotSchedule
+type TopologySpreadPolicy string
+
+const (
+	// TopologySpreadScheduleAnyway prefers spreading replicas across AWS availability
+	// zones and hosts without blocking scheduling on single-AZ or small clusters.
+	TopologySpreadScheduleAnyway TopologySpreadPolicy = "ScheduleAnyway"
+	// TopologySpreadDoNotSchedule strictly enforces zone and host skew constraints.
+	TopologySpreadDoNotSchedule TopologySpreadPolicy = "DoNotSchedule"
+)
+
 // Standard condition types for ACKServiceController.
 const (
 	ConditionReady               = "Ready"
@@ -108,7 +121,23 @@ type CRDManagementSpec struct {
 }
 
 // WorkloadConfig carries optional tuning and ACK runtime flags for the child controller Deployment.
+// +kubebuilder:validation:XValidation:rule="!has(self.replicas) || self.replicas <= 1 || (has(self.leaderElection) && self.leaderElection == 'Enabled')",message="workload.leaderElection must be Enabled when workload.replicas > 1"
 type WorkloadConfig struct {
+	// replicas sets the desired child controller replica count when spec.mode is Active.
+	// Setting replicas to 2 (with leaderElection: Enabled) runs active/standby high availability
+	// across AWS availability zones with a PodDisruptionBudget (minAvailable: 1).
+	// +optional
+	// +default=1
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=3
+	Replicas int32 `json:"replicas,omitempty"`
+
+	// topologySpreadPolicy controls whenUnsatisfiable on the zone and host topologySpreadConstraints
+	// rendered whenever replicas > 1 (ScheduleAnyway or DoNotSchedule).
+	// +optional
+	// +default="ScheduleAnyway"
+	TopologySpreadPolicy TopologySpreadPolicy `json:"topologySpreadPolicy,omitempty"`
+
 	// nodeSelector constrains scheduling of the child controller Pod.
 	// +optional
 	// +kubebuilder:validation:MinProperties=1

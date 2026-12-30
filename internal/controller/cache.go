@@ -19,6 +19,7 @@ package controller
 import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -58,14 +59,15 @@ func BuildCacheOptions(controllersNamespace string) (cache.Options, *client.Cach
 		// Never lazily create informers on unexpected Get/List calls.
 		ReaderFailOnMissingInformer: true,
 		ByObject: map[client.Object]cache.ByObject{
-			&appsv1.Deployment{}:         managedInControllersNS,
-			&corev1.ServiceAccount{}:     managedInControllersNS,
-			&corev1.ConfigMap{}:          managedInControllersNS,
-			&corev1.Pod{}:                managedInControllersNS,
-			&rbacv1.Role{}:               managedInControllersNS,
-			&rbacv1.RoleBinding{}:        managedInControllersNS,
-			&rbacv1.ClusterRole{}:        {Label: managedSelector},
-			&rbacv1.ClusterRoleBinding{}: {Label: managedSelector},
+			&appsv1.Deployment{}:            managedInControllersNS,
+			&policyv1.PodDisruptionBudget{}: managedInControllersNS,
+			&corev1.ServiceAccount{}:        managedInControllersNS,
+			&corev1.ConfigMap{}:             managedInControllersNS,
+			&corev1.Pod{}:                   managedInControllersNS,
+			&rbacv1.Role{}:                  managedInControllersNS,
+			&rbacv1.RoleBinding{}:           managedInControllersNS,
+			&rbacv1.ClusterRole{}:           {Label: managedSelector},
+			&rbacv1.ClusterRoleBinding{}:    {Label: managedSelector},
 		},
 	}
 

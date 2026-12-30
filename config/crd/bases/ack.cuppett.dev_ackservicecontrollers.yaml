@@ -190,6 +190,16 @@ spec:
                     maxProperties: 32
                     minProperties: 1
                     type: object
+                  replicas:
+                    default: 1
+                    description: |-
+                      replicas sets the desired child controller replica count when spec.mode is Active.
+                      Setting replicas to 2 (with leaderElection: Enabled) runs active/standby high availability
+                      across AWS availability zones with a PodDisruptionBudget (minAvailable: 1).
+                    format: int32
+                    maximum: 3
+                    minimum: 1
+                    type: integer
                   resourceTags:
                     description: resourceTags sets ACK_RESOURCE_TAGS applied by the
                       controller to created AWS resources.
@@ -256,7 +266,21 @@ spec:
                           More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
                         type: object
                     type: object
+                  topologySpreadPolicy:
+                    default: ScheduleAnyway
+                    description: |-
+                      topologySpreadPolicy controls whenUnsatisfiable on the zone and host topologySpreadConstraints
+                      rendered whenever replicas > 1 (ScheduleAnyway or DoNotSchedule).
+                    enum:
+                    - ScheduleAnyway
+                    - DoNotSchedule
+                    type: string
                 type: object
+                x-kubernetes-validations:
+                - message: workload.leaderElection must be Enabled when workload.replicas
+                    > 1
+                  rule: '!has(self.replicas) || self.replicas <= 1 || (has(self.leaderElection)
+                    && self.leaderElection == ''Enabled'')'
             required:
             - iam
             - region

@@ -25,6 +25,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -58,6 +59,7 @@ type Bundle struct {
 	TenantEditorClusterRole *rbacv1.ClusterRole
 	TenantViewerClusterRole *rbacv1.ClusterRole
 	Deployment              *appsv1.Deployment
+	PodDisruptionBudget     *policyv1.PodDisruptionBudget
 }
 
 // ResourceName returns the deterministic base name for managed child resources of a service.
@@ -261,6 +263,57 @@ func ForController(
 		overlap.ManagedByLabel: ManagedByValue,
 	}
 
+	strategy := appsv1.DeploymentStrategy{
+		Type: appsv1.RecreateDeploymentStrategyType,
+	}
+	if replicas > 1 || workload.LeaderElection == ackv1alpha1.FeatureStateEnabled {
+		maxSurge := intstr.FromInt32(1)
+		maxUnavail := intstr.FromInt32(0)
+		strategy = appsv1.DeploymentStrategy{
+			Type: appsv1.RollingUpdateDeploymentStrategyType,
+			RollingUpdate: &appsv1.RollingUpdateDeployment{
+				MaxSurge:       &maxSurge,
+				MaxUnavailable: &maxUnavail,
+			},
+		}
+	}
+
+	var spreadConstraints []corev1.TopologySpreadConstraint
+	var pdb *policyv1.PodDisruptionBudget
+	if replicas > 1 {
+		whenUnsatisfiable := corev1.ScheduleAnyway
+		if workload.TopologySpreadPolicy == ackv1alpha1.TopologySpreadDoNotSchedule {
+			whenUnsatisfiable = corev1.DoNotSchedule
+		}
+		spreadSelector := &metav1.LabelSelector{MatchLabels: copyMap(selectorLabels)}
+		spreadConstraints = []corev1.TopologySpreadConstraint{
+			{
+				MaxSkew:           1,
+				TopologyKey:       corev1.LabelTopologyZone,
+				WhenUnsatisfiable: whenUnsatisfiable,
+				LabelSelector:     spreadSelector.DeepCopy(),
+			},
+			{
+				MaxSkew:           1,
+				TopologyKey:       corev1.LabelHostname,
+				WhenUnsatisfiable: whenUnsatisfiable,
+				LabelSelector:     spreadSelector.DeepCopy(),
+			},
+		}
+		minAvailable := intstr.FromInt32(1)
+		pdb = &policyv1.PodDisruptionBudget{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      baseName,
+				Namespace: namespace,
+				Labels:    copyMap(labels),
+			},
+			Spec: policyv1.PodDisruptionBudgetSpec{
+				MinAvailable: &minAvailable,
+				Selector:     spreadSelector.DeepCopy(),
+			},
+		}
+	}
+
 	dep := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      baseName,
@@ -269,9 +322,7 @@ func ForController(
 		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: &replicas,
-			Strategy: appsv1.DeploymentStrategy{
-				Type: appsv1.RecreateDeploymentStrategyType,
-			},
+			Strategy: strategy,
 			Selector: &metav1.LabelSelector{
 				MatchLabels: copyMap(selectorLabels),
 			},
@@ -283,8 +334,9 @@ func ForController(
 					},
 				},
 				Spec: corev1.PodSpec{
-					ServiceAccountName: baseName,
-					NodeSelector:       copyMap(workload.NodeSelector),
+					ServiceAccountName:        baseName,
+					NodeSelector:              copyMap(workload.NodeSelector),
+					TopologySpreadConstraints: spreadConstraints,
 					SecurityContext: &corev1.PodSecurityContext{
 						RunAsNonRoot: &runAsNonRoot,
 						SeccompProfile: &corev1.SeccompProfile{
@@ -363,6 +415,7 @@ func ForController(
 		TenantEditorClusterRole: tenantEditor,
 		TenantViewerClusterRole: tenantViewer,
 		Deployment:              dep,
+		PodDisruptionBudget:     pdb,
 	}
 }
 
