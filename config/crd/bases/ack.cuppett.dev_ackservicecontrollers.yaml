@@ -190,6 +190,30 @@ spec:
                     maxProperties: 32
                     minProperties: 1
                     type: object
+                  proxy:
+                    description: proxy overrides HTTP_PROXY, HTTPS_PROXY, and NO_PROXY
+                      inherited from the manager environment.
+                    minProperties: 1
+                    properties:
+                      httpProxy:
+                        description: httpProxy sets HTTP_PROXY on the child controller
+                          container.
+                        maxLength: 2048
+                        minLength: 1
+                        type: string
+                      httpsProxy:
+                        description: httpsProxy sets HTTPS_PROXY on the child controller
+                          container.
+                        maxLength: 2048
+                        minLength: 1
+                        type: string
+                      noProxy:
+                        description: noProxy sets NO_PROXY on the child controller
+                          container.
+                        maxLength: 4096
+                        minLength: 1
+                        type: string
+                    type: object
                   replicas:
                     default: 1
                     description: |-
@@ -275,6 +299,40 @@ spec:
                     - ScheduleAnyway
                     - DoNotSchedule
                     type: string
+                  trustedCABundle:
+                    description: trustedCABundle mounts a corporate or OpenShift-injected
+                      CA bundle into the child controller.
+                    minProperties: 1
+                    properties:
+                      configMapName:
+                        description: configMapName references a pre-existing ConfigMap
+                          in ack-system containing a PEM CA bundle.
+                        maxLength: 253
+                        minLength: 1
+                        type: string
+                      injectOpenShiftTrustedCA:
+                        default: Disabled
+                        description: |-
+                          injectOpenShiftTrustedCA creates a managed ConfigMap in ack-system labeled
+                          config.openshift.io/inject-trusted-cabundle=true so OpenShift automatically
+                          populates and rotates the cluster's trusted CA bundle (ca-bundle.crt).
+                        enum:
+                        - Enabled
+                        - Disabled
+                        type: string
+                      key:
+                        default: ca-bundle.crt
+                        description: key is the ConfigMap data key containing the
+                          PEM CA bundle.
+                        maxLength: 253
+                        minLength: 1
+                        type: string
+                    type: object
+                    x-kubernetes-validations:
+                    - message: injectOpenShiftTrustedCA and configMapName are mutually
+                        exclusive
+                      rule: '!(has(self.injectOpenShiftTrustedCA) && self.injectOpenShiftTrustedCA
+                        == ''Enabled'' && has(self.configMapName))'
                 type: object
                 x-kubernetes-validations:
                 - message: workload.leaderElection must be Enabled when workload.replicas

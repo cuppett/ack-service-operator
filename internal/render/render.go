@@ -43,18 +43,35 @@ const (
 	ServiceLabel         = "ack.cuppett.dev/service"
 	InstanceLabel        = "ack.cuppett.dev/controller"
 	ConfigHashAnnotation = "ack.cuppett.dev/config-hash"
+	OpenShiftInjectCALbl = "config.openshift.io/inject-trusted-cabundle"
 	DefaultAudience      = "sts.amazonaws.com"
 	DefaultLogLevel      = "info"
 	DefaultFeatureGt     = "ResourceAdoption=false,ReadOnlyResources=false"
+	DefaultCABundleKey   = "ca-bundle.crt"
+	caMountPath          = "/etc/pki/ca-trust/extracted/pem"
+	caBundleFile         = caMountPath + "/tls-ca-bundle.pem"
 
 	ackSharedAPIGroup = "services.k8s.aws"
 	verbGet           = "get"
 )
 
+// ProxyEnv carries proxy settings inherited from the manager pod's environment.
+type ProxyEnv struct {
+	HTTPProxy  string
+	HTTPSProxy string
+	NoProxy    string
+}
+
+// Options carries manager-level runtime inputs for child manifest rendering.
+type Options struct {
+	InheritedProxy ProxyEnv
+}
+
 // Bundle holds all Kubernetes objects managed for one ACKServiceController instance.
 type Bundle struct {
 	ServiceAccount          *corev1.ServiceAccount
 	ConfigMap               *corev1.ConfigMap
+	TrustedCAConfigMap      *corev1.ConfigMap
 	Role                    *rbacv1.Role
 	RoleBinding             *rbacv1.RoleBinding
 	ClusterRole             *rbacv1.ClusterRole
@@ -63,6 +80,12 @@ type Bundle struct {
 	TenantViewerClusterRole *rbacv1.ClusterRole
 	Deployment              *appsv1.Deployment
 	PodDisruptionBudget     *policyv1.PodDisruptionBudget
+}
+
+// TrustedCAConfigMapName returns the deterministic ConfigMap name for an
+// OpenShift-injected trusted CA bundle belonging to a managed service.
+func TrustedCAConfigMapName(service string) string {
+	return fmt.Sprintf("ack-%s-managed-trusted-ca", service)
 }
 
 // ResourceName returns the deterministic base name for managed child resources of a service.
@@ -98,13 +121,26 @@ func Labels(cr *ackv1alpha1.ACKServiceController) map[string]string {
 	}
 }
 
-// ForController renders all child Kubernetes manifests for a single ACKServiceController.
-// replicas MUST be 0 whenever mode is Staged or overlap detection reports Blocked.
+// ForController renders all child Kubernetes manifests for a single ACKServiceController
+// using default manager options.
 func ForController(
 	cr *ackv1alpha1.ACKServiceController,
 	entry lockfile.ServiceEntry,
 	namespace string,
 	replicas int32,
+) *Bundle {
+	return ForControllerWithOptions(cr, entry, namespace, replicas, Options{})
+}
+
+// ForControllerWithOptions renders all child Kubernetes manifests for a single
+// ACKServiceController with explicit manager-level options (such as inherited proxy env).
+// replicas MUST be 0 whenever mode is Staged or overlap detection reports Blocked.
+func ForControllerWithOptions(
+	cr *ackv1alpha1.ACKServiceController,
+	entry lockfile.ServiceEntry,
+	namespace string,
+	replicas int32,
+	opts Options,
 ) *Bundle {
 	baseName := ResourceName(cr.Spec.Service)
 	cmName := ConfigMapName(cr.Spec.Service)
@@ -241,6 +277,17 @@ func ForController(
 		Value: "true",
 	})
 
+	effectiveProxy := resolveProxy(opts.InheritedProxy, workload.Proxy)
+	env = appendProxyEnv(env, effectiveProxy)
+
+	trustedCACM, caVolumes, caMounts, caEnv := resolveTrustedCA(cr.Spec.Service, namespace, labels, workload.TrustedCABundle)
+	env = append(env, caEnv...)
+
+	hashInputs := copyMap(cmData)
+	hashInputs["HTTP_PROXY"] = effectiveProxy.HTTPProxy
+	hashInputs["HTTPS_PROXY"] = effectiveProxy.HTTPSProxy
+	hashInputs["NO_PROXY"] = effectiveProxy.NoProxy
+
 	resources := defaultResources()
 	if workload.Resources != nil {
 		resources = *workload.Resources.DeepCopy()
@@ -318,13 +365,14 @@ func ForController(
 					Labels: copyMap(labels),
 					Annotations: map[string]string{
 						"openshift.io/required-scc": "restricted-v2",
-						ConfigHashAnnotation:        configDataHash(cmData),
+						ConfigHashAnnotation:        configDataHash(hashInputs),
 					},
 				},
 				Spec: corev1.PodSpec{
 					ServiceAccountName:        baseName,
 					NodeSelector:              copyMap(workload.NodeSelector),
 					TopologySpreadConstraints: spreadConstraints,
+					Volumes:                   caVolumes,
 					SecurityContext: &corev1.PodSecurityContext{
 						RunAsNonRoot: &runAsNonRoot,
 						SeccompProfile: &corev1.SeccompProfile{
@@ -351,7 +399,8 @@ func ForController(
 								"--lazy-bind-reconcilers=$(LAZY_BIND_RECONCILERS)",
 								"--lazy-bind-retry-interval", "$(LAZY_BIND_RETRY_INTERVAL)",
 							},
-							Env: env,
+							Env:          env,
+							VolumeMounts: caMounts,
 							Ports: []corev1.ContainerPort{
 								{Name: "http", ContainerPort: 8080, Protocol: corev1.ProtocolTCP},
 							},
@@ -392,6 +441,7 @@ func ForController(
 	return &Bundle{
 		ServiceAccount:          sa,
 		ConfigMap:               cm,
+		TrustedCAConfigMap:      trustedCACM,
 		Role:                    role,
 		RoleBinding:             roleBinding,
 		ClusterRole:             clusterRole,
@@ -546,6 +596,85 @@ func configDataHash(data map[string]string) string {
 		_, _ = fmt.Fprintf(h, "%s=%s\n", k, data[k])
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+func resolveProxy(inherited ProxyEnv, override ackv1alpha1.ProxyConfig) ProxyEnv {
+	out := inherited
+	if override.HTTPProxy != "" {
+		out.HTTPProxy = override.HTTPProxy
+	}
+	if override.HTTPSProxy != "" {
+		out.HTTPSProxy = override.HTTPSProxy
+	}
+	if override.NoProxy != "" {
+		out.NoProxy = override.NoProxy
+	}
+	return out
+}
+
+func appendProxyEnv(env []corev1.EnvVar, p ProxyEnv) []corev1.EnvVar {
+	if p.HTTPProxy != "" {
+		env = append(env, corev1.EnvVar{Name: "HTTP_PROXY", Value: p.HTTPProxy})
+	}
+	if p.HTTPSProxy != "" {
+		env = append(env, corev1.EnvVar{Name: "HTTPS_PROXY", Value: p.HTTPSProxy})
+	}
+	if p.NoProxy != "" {
+		env = append(env, corev1.EnvVar{Name: "NO_PROXY", Value: p.NoProxy})
+	}
+	return env
+}
+
+func resolveTrustedCA(
+	service, namespace string,
+	labels map[string]string,
+	cfg ackv1alpha1.TrustedCABundleConfig,
+) (*corev1.ConfigMap, []corev1.Volume, []corev1.VolumeMount, []corev1.EnvVar) {
+	key := cfg.Key
+	if key == "" {
+		key = DefaultCABundleKey
+	}
+	var cmName string
+	var managedCM *corev1.ConfigMap
+	switch {
+	case cfg.InjectOpenShiftTrustedCA == ackv1alpha1.FeatureStateEnabled:
+		cmName = TrustedCAConfigMapName(service)
+		caLabels := copyMap(labels)
+		caLabels[OpenShiftInjectCALbl] = "true"
+		managedCM = &corev1.ConfigMap{
+			Name:      cmName,
+			Namespace: namespace,
+			Labels:    caLabels,
+		}
+	case cfg.ConfigMapName != "":
+		cmName = cfg.ConfigMapName
+	default:
+		return nil, nil, nil, nil
+	}
+
+	volumes := []corev1.Volume{
+		{
+			Name: "trusted-ca",
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				Name: cmName,
+				Items: []corev1.KeyToPath{
+					{Key: key, Path: "tls-ca-bundle.pem"},
+				},
+			},
+		},
+	}
+	mounts := []corev1.VolumeMount{
+		{
+			Name:      "trusted-ca",
+			MountPath: caMountPath,
+			ReadOnly:  true,
+		},
+	}
+	caEnv := []corev1.EnvVar{
+		{Name: "AWS_CA_BUNDLE", Value: caBundleFile},
+		{Name: "SSL_CERT_FILE", Value: caBundleFile},
+	}
+	return managedCM, volumes, mounts, caEnv
 }
 
 func deepCopyRules(rules []rbacv1.PolicyRule) []rbacv1.PolicyRule {

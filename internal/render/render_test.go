@@ -34,6 +34,7 @@ import (
 const (
 	testRegion    = "us-east-2"
 	testS3RoleARN = "arn:aws:iam::111122223333:role/ack-s3"
+	testTrue      = "true"
 )
 
 func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
@@ -104,7 +105,7 @@ func TestForControllerIsolatesIdentitiesAndHardensPods(t *testing.T) {
 	}
 	foundIMDS := false
 	for _, e := range c.Env {
-		if e.Name == "AWS_EC2_METADATA_DISABLED" && e.Value == "true" {
+		if e.Name == "AWS_EC2_METADATA_DISABLED" && e.Value == testTrue {
 			foundIMDS = true
 		}
 	}
@@ -249,7 +250,7 @@ func TestForControllerHighAvailability(t *testing.T) {
 	if bHA.Deployment.Spec.Strategy.Type != appsv1.RollingUpdateDeploymentStrategyType {
 		t.Errorf("expected RollingUpdate strategy for HA, got %s", bHA.Deployment.Spec.Strategy.Type)
 	}
-	if bHA.ConfigMap.Data["ENABLE_LEADER_ELECTION"] != "true" {
+	if bHA.ConfigMap.Data["ENABLE_LEADER_ELECTION"] != testTrue {
 		t.Errorf("expected ENABLE_LEADER_ELECTION=true for HA")
 	}
 	tsc := bHA.Deployment.Spec.Template.Spec.TopologySpreadConstraints
@@ -300,5 +301,80 @@ func TestConfigHashTriggersRolloutOnConfigChange(t *testing.T) {
 	h3 := ForController(changedCR, s3Entry, "ack-system", 1).Deployment.Spec.Template.Annotations[ConfigHashAnnotation]
 	if h3 == h1 {
 		t.Fatalf("expected config hash to change when logLevel changes (still %q)", h3)
+	}
+}
+
+func TestProxyInheritanceOverrideAndTrustedCA(t *testing.T) {
+	lf, err := lockfile.Load()
+	if err != nil {
+		t.Fatalf("load lockfile: %v", err)
+	}
+	s3Entry, _ := lf.Lookup("s3")
+	cr := &ackv1alpha1.ACKServiceController{
+		Name: "s3",
+		Spec: ackv1alpha1.ACKServiceControllerSpec{
+			Service: "s3",
+			Mode:    ackv1alpha1.ActivationModeActive,
+			Region:  testRegion,
+			IAM:     ackv1alpha1.IAMConfig{RoleARN: testS3RoleARN},
+			Workload: &ackv1alpha1.WorkloadConfig{
+				Proxy: ackv1alpha1.ProxyConfig{
+					HTTPSProxy: "http://svc-override.corp:8443",
+				},
+				TrustedCABundle: ackv1alpha1.TrustedCABundleConfig{
+					InjectOpenShiftTrustedCA: ackv1alpha1.FeatureStateEnabled,
+				},
+			},
+		},
+	}
+
+	b := ForControllerWithOptions(cr, s3Entry, "ack-system", 1, Options{
+		InheritedProxy: ProxyEnv{
+			HTTPProxy:  "http://cluster-proxy.corp:8080",
+			HTTPSProxy: "http://cluster-proxy.corp:8443",
+			NoProxy:    ".cluster.local,169.254.169.254",
+		},
+	})
+
+	envMap := make(map[string]string)
+	for _, e := range b.Deployment.Spec.Template.Spec.Containers[0].Env {
+		envMap[e.Name] = e.Value
+	}
+	if envMap["HTTP_PROXY"] != "http://cluster-proxy.corp:8080" {
+		t.Errorf("expected inherited HTTP_PROXY, got %q", envMap["HTTP_PROXY"])
+	}
+	if envMap["HTTPS_PROXY"] != "http://svc-override.corp:8443" {
+		t.Errorf("expected overridden HTTPS_PROXY, got %q", envMap["HTTPS_PROXY"])
+	}
+	if envMap["NO_PROXY"] != ".cluster.local,169.254.169.254" {
+		t.Errorf("expected inherited NO_PROXY, got %q", envMap["NO_PROXY"])
+	}
+	if envMap["AWS_CA_BUNDLE"] != caBundleFile || envMap["SSL_CERT_FILE"] != caBundleFile {
+		t.Errorf("expected AWS_CA_BUNDLE and SSL_CERT_FILE=%q, got %q / %q",
+			caBundleFile, envMap["AWS_CA_BUNDLE"], envMap["SSL_CERT_FILE"])
+	}
+	if b.TrustedCAConfigMap == nil || b.TrustedCAConfigMap.Labels[OpenShiftInjectCALbl] != testTrue {
+		t.Fatalf("expected OpenShift trusted CA ConfigMap with inject label, got %+v", b.TrustedCAConfigMap)
+	}
+	if len(b.Deployment.Spec.Template.Spec.Volumes) != 1 ||
+		b.Deployment.Spec.Template.Spec.Volumes[0].ConfigMap.Name != TrustedCAConfigMapName("s3") {
+		t.Errorf("expected trusted-ca volume targeting %s, got %+v",
+			TrustedCAConfigMapName("s3"), b.Deployment.Spec.Template.Spec.Volumes)
+	}
+
+	// Explicit ConfigMap ref mode must NOT create a managed OpenShift CA ConfigMap.
+	explicitCR := cr.DeepCopy()
+	explicitCR.Spec.Workload.TrustedCABundle = ackv1alpha1.TrustedCABundleConfig{
+		ConfigMapName: "corp-root-ca",
+		Key:           "corp.pem",
+	}
+	b2 := ForController(explicitCR, s3Entry, "ack-system", 1)
+	if b2.TrustedCAConfigMap != nil {
+		t.Errorf("expected nil managed TrustedCAConfigMap for explicit ConfigMap ref")
+	}
+	if len(b2.Deployment.Spec.Template.Spec.Volumes) != 1 ||
+		b2.Deployment.Spec.Template.Spec.Volumes[0].ConfigMap.Name != "corp-root-ca" ||
+		b2.Deployment.Spec.Template.Spec.Volumes[0].ConfigMap.Items[0].Key != "corp.pem" {
+		t.Errorf("unexpected explicit CA volume: %+v", b2.Deployment.Spec.Template.Spec.Volumes)
 	}
 }

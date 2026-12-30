@@ -41,6 +41,7 @@ import (
 	"github.com/cuppett/ack-service-operator/internal/crds"
 	"github.com/cuppett/ack-service-operator/internal/lockfile"
 	"github.com/cuppett/ack-service-operator/internal/overlap"
+	"github.com/cuppett/ack-service-operator/internal/render"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -175,11 +176,17 @@ func main() {
 	}
 
 	if configErr == nil {
+		inheritedProxy := render.ProxyEnv{
+			HTTPProxy:  os.Getenv("HTTP_PROXY"),
+			HTTPSProxy: os.Getenv("HTTPS_PROXY"),
+			NoProxy:    os.Getenv("NO_PROXY"),
+		}
 		if err := (&controller.ACKServiceControllerReconciler{
 			Client:               mgr.GetClient(),
 			Scheme:               mgr.GetScheme(),
 			OperatorNamespace:    scope.OperatorNamespace,
 			ControllersNamespace: scope.ControllersNamespace,
+			InheritedProxy:       inheritedProxy,
 			Lockfile:             lf,
 			OverlapDetector:      &overlap.Detector{Client: mgr.GetAPIReader()},
 			CRDApplier:           &crds.Applier{Client: mgr.GetClient(), Lockfile: lf},

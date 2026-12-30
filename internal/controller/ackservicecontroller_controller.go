@@ -56,6 +56,7 @@ type ACKServiceControllerReconciler struct {
 	Scheme               *runtime.Scheme
 	OperatorNamespace    string
 	ControllersNamespace string
+	InheritedProxy       render.ProxyEnv
 	Lockfile             *lockfile.Lockfile
 	OverlapDetector      *overlap.Detector
 	CRDApplier           *crds.Applier
@@ -251,7 +252,9 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 	entry lockfile.ServiceEntry,
 	replicas int32,
 ) error {
-	b := render.ForController(cr, entry, r.targetNamespace(), replicas)
+	b := render.ForControllerWithOptions(cr, entry, r.targetNamespace(), replicas, render.Options{
+		InheritedProxy: r.InheritedProxy,
+	})
 
 	sa := &corev1.ServiceAccount{Name: b.ServiceAccount.Name, Namespace: b.ServiceAccount.Namespace}
 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, sa, func() error {
@@ -272,6 +275,25 @@ func (r *ACKServiceControllerReconciler) reconcileChildObjects(
 		return controllerutil.SetControllerReference(cr, cm, r.Scheme)
 	}); err != nil {
 		return fmt.Errorf("reconcile ConfigMap %s: %w", cm.Name, err)
+	}
+
+	if b.TrustedCAConfigMap != nil {
+		// Preserve Data because OpenShift's network operator injects ca-bundle.crt asynchronously.
+		caCM := &corev1.ConfigMap{Name: b.TrustedCAConfigMap.Name, Namespace: b.TrustedCAConfigMap.Namespace}
+		if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, caCM, func() error {
+			caCM.Labels = b.TrustedCAConfigMap.Labels
+			return controllerutil.SetControllerReference(cr, caCM, r.Scheme)
+		}); err != nil {
+			return fmt.Errorf("reconcile trusted CA ConfigMap %s: %w", caCM.Name, err)
+		}
+	} else {
+		staleCA := &corev1.ConfigMap{
+			Name:      render.TrustedCAConfigMapName(cr.Spec.Service),
+			Namespace: b.ConfigMap.Namespace,
+		}
+		if err := r.Delete(ctx, staleCA); err != nil && !apierrors.IsNotFound(err) {
+			return fmt.Errorf("delete stale trusted CA ConfigMap %s: %w", staleCA.Name, err)
+		}
 	}
 
 	role := &rbacv1.Role{Name: b.Role.Name, Namespace: b.Role.Namespace}
@@ -385,6 +407,7 @@ func (r *ACKServiceControllerReconciler) reconcileDelete(ctx context.Context, cr
 		&rbacv1.RoleBinding{Name: baseName, Namespace: targetNS},
 		&rbacv1.Role{Name: baseName, Namespace: targetNS},
 		&corev1.ConfigMap{Name: cmName, Namespace: targetNS},
+		&corev1.ConfigMap{Name: render.TrustedCAConfigMapName(cr.Spec.Service), Namespace: targetNS},
 		&corev1.ServiceAccount{Name: baseName, Namespace: targetNS},
 	}
 	for _, obj := range toDelete {

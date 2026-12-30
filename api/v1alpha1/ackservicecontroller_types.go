@@ -120,6 +120,55 @@ type CRDManagementSpec struct {
 	Mode CRDManagementMode `json:"mode,omitempty"`
 }
 
+// ProxyConfig specifies HTTP/HTTPS proxy environment variables for the child ACK controller.
+// Non-empty fields override any proxy settings inherited from the manager's environment.
+// +kubebuilder:validation:MinProperties=1
+type ProxyConfig struct {
+	// httpProxy sets HTTP_PROXY on the child controller container.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=2048
+	HTTPProxy string `json:"httpProxy,omitempty"`
+
+	// httpsProxy sets HTTPS_PROXY on the child controller container.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=2048
+	HTTPSProxy string `json:"httpsProxy,omitempty"`
+
+	// noProxy sets NO_PROXY on the child controller container.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=4096
+	NoProxy string `json:"noProxy,omitempty"`
+}
+
+// TrustedCABundleConfig mounts a custom or OpenShift-injected CA certificate bundle
+// into the child ACK controller container and sets AWS_CA_BUNDLE and SSL_CERT_FILE.
+// +kubebuilder:validation:MinProperties=1
+// +kubebuilder:validation:XValidation:rule="!(has(self.injectOpenShiftTrustedCA) && self.injectOpenShiftTrustedCA == 'Enabled' && has(self.configMapName))",message="injectOpenShiftTrustedCA and configMapName are mutually exclusive"
+type TrustedCABundleConfig struct {
+	// injectOpenShiftTrustedCA creates a managed ConfigMap in ack-system labeled
+	// config.openshift.io/inject-trusted-cabundle=true so OpenShift automatically
+	// populates and rotates the cluster's trusted CA bundle (ca-bundle.crt).
+	// +optional
+	// +default="Disabled"
+	InjectOpenShiftTrustedCA FeatureState `json:"injectOpenShiftTrustedCA,omitempty"`
+
+	// configMapName references a pre-existing ConfigMap in ack-system containing a PEM CA bundle.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	ConfigMapName string `json:"configMapName,omitempty"`
+
+	// key is the ConfigMap data key containing the PEM CA bundle.
+	// +optional
+	// +default="ca-bundle.crt"
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	Key string `json:"key,omitempty"`
+}
+
 // WorkloadConfig carries optional tuning and ACK runtime flags for the child controller Deployment.
 // +kubebuilder:validation:XValidation:rule="!has(self.replicas) || self.replicas <= 1 || (has(self.leaderElection) && self.leaderElection == 'Enabled')",message="workload.leaderElection must be Enabled when workload.replicas > 1"
 type WorkloadConfig struct {
@@ -180,6 +229,14 @@ type WorkloadConfig struct {
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=512
 	EndpointURL string `json:"endpointURL,omitempty"`
+
+	// proxy overrides HTTP_PROXY, HTTPS_PROXY, and NO_PROXY inherited from the manager environment.
+	// +optional
+	Proxy ProxyConfig `json:"proxy,omitzero"`
+
+	// trustedCABundle mounts a corporate or OpenShift-injected CA bundle into the child controller.
+	// +optional
+	TrustedCABundle TrustedCABundleConfig `json:"trustedCABundle,omitzero"`
 }
 
 // ACKServiceControllerSpec defines the desired state of a managed ACK service controller.
