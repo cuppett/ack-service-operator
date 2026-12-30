@@ -29,6 +29,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -46,7 +47,34 @@ import (
 
 const defaultCatalogRepo = "https://github.com/redhat-openshift-ecosystem/community-operators-prod.git"
 
-var semverRe = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$`)
+var (
+	semverRe = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$`)
+	envRefRe = regexp.MustCompile(`\$\(([A-Z0-9_]+)\)`)
+
+	// supportedControllerEnvVars mirrors the exact ConfigMap + downward-API + pod env
+	// keys rendered by internal/render/render.go. If an upstream ACK controller adds a
+	// new $(VAR) reference to its Deployment args, lockfile-sync surfaces it loudly
+	// before release (preventing runtime crashloops like LAZY_BIND_RECONCILERS).
+	supportedControllerEnvVars = map[string]bool{
+		"AWS_REGION":                             true,
+		"AWS_ENDPOINT_URL":                       true,
+		"ACK_ENABLE_DEVELOPMENT_LOGGING":         true,
+		"ACK_LOG_LEVEL":                          true,
+		"ACK_RESOURCE_TAGS":                      true,
+		"ACK_WATCH_NAMESPACE":                    true,
+		"ACK_SYSTEM_NAMESPACE":                   true,
+		"ENABLE_LEADER_ELECTION":                 true,
+		"LEADER_ELECTION_NAMESPACE":              true,
+		"RECONCILE_DEFAULT_MAX_CONCURRENT_SYNCS": true,
+		"FEATURE_GATES":                          true,
+		"ENABLE_CARM":                            true,
+		"LAZY_BIND_RECONCILERS":                  true,
+		"LAZY_BIND_RETRY_INTERVAL":               true,
+		"AWS_ROLE_ARN":                           true,
+		"AWS_WEB_IDENTITY_TOKEN_FILE":            true,
+		"AWS_EC2_METADATA_DISABLED":              true,
+	}
+)
 
 type semver struct {
 	raw        string
@@ -121,40 +149,53 @@ type csvDoc struct {
 }
 
 type serviceParseResult struct {
-	service  string
-	entry    lockfile.ServiceEntry
-	crdFiles map[string][]byte // filename -> raw YAML
-	err      error
+	service    string
+	entry      lockfile.ServiceEntry
+	crdFiles   map[string][]byte // filename -> raw YAML
+	unknownEnv []string          // $(VAR) referenced in upstream CSV args but absent from render.go
+	err        error
+}
+
+type syncOptions struct {
+	repoURL        string
+	sourceDir      string
+	outDir         string
+	rbacOutFile    string
+	summaryOut     string
+	workers        int
+	skipDigest     bool
+	allowFlagDrift bool
 }
 
 func main() {
 	var (
-		repoURL      string
-		sourceDir    string
-		outDir       string
-		rbacOutFile  string
+		opts         syncOptions
 		fromLockfile bool
-		workers      int
-		skipDigest   bool
 	)
-	flag.StringVar(&repoURL, "repo", defaultCatalogRepo, "Git repository URL for community-operators-prod")
-	flag.StringVar(&sourceDir, "source-dir", "", "Optional local checkout of community-operators-prod (skips git clone)")
-	flag.StringVar(&outDir, "out-dir", "internal/lockfile",
+	flag.StringVar(&opts.repoURL, "repo", defaultCatalogRepo, "Git repository URL for community-operators-prod")
+	flag.StringVar(&opts.sourceDir, "source-dir", "",
+		"Optional local checkout of community-operators-prod (skips git clone)")
+	flag.StringVar(&opts.outDir, "out-dir", "internal/lockfile",
 		"Output directory containing lockfile.yaml and crds/")
-	flag.StringVar(&rbacOutFile, "rbac-out", "internal/controller/zz_generated_lockfile_rbac.go",
+	flag.StringVar(&opts.rbacOutFile, "rbac-out", "internal/controller/zz_generated_lockfile_rbac.go",
 		"Generated Go file holding kubebuilder RBAC markers for delegated service rules")
+	flag.StringVar(&opts.summaryOut, "summary-out", "",
+		"Optional path to write a markdown summary of added/removed/updated ACK services")
 	flag.BoolVar(&fromLockfile, "from-lockfile", false,
 		"Regenerate RBAC markers from existing out-dir/lockfile.yaml without syncing upstream")
-	flag.IntVar(&workers, "workers", 12, "Concurrent digest inspection workers")
-	flag.BoolVar(&skipDigest, "skip-digest-resolve", false, "Skip skopeo digest resolution (for offline testing only)")
+	flag.IntVar(&opts.workers, "workers", 12, "Concurrent digest inspection workers")
+	flag.BoolVar(&opts.skipDigest, "skip-digest-resolve", false,
+		"Skip skopeo digest resolution (for offline testing only)")
+	flag.BoolVar(&opts.allowFlagDrift, "allow-flag-drift", false,
+		"Warn instead of failing when upstream CSV args reference an unrendered $(ENV_VAR)")
 	flag.Parse()
 
 	if fromLockfile {
-		runFromLockfile(outDir, rbacOutFile)
+		runFromLockfile(opts.outDir, opts.rbacOutFile)
 		return
 	}
 
-	syncUpstreamCatalog(repoURL, sourceDir, outDir, rbacOutFile, workers, skipDigest)
+	syncUpstreamCatalog(opts)
 }
 
 func runFromLockfile(outDir, rbacOutFile string) {
@@ -172,10 +213,11 @@ func runFromLockfile(outDir, rbacOutFile string) {
 	fmt.Printf("Wrote %s from existing lockfile (%d services)\n", rbacOutFile, len(lf.Services))
 }
 
-func syncUpstreamCatalog(repoURL, sourceDir, outDir, rbacOutFile string, workers int, skipDigest bool) {
+func syncUpstreamCatalog(opts syncOptions) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
+	sourceDir := opts.sourceDir
 	if sourceDir == "" {
 		tmpDir, err := os.MkdirTemp("", "ack-lockfile-sync-*")
 		if err != nil {
@@ -183,8 +225,8 @@ func syncUpstreamCatalog(repoURL, sourceDir, outDir, rbacOutFile string, workers
 		}
 		defer func() { _ = os.RemoveAll(tmpDir) }()
 		sourceDir = filepath.Join(tmpDir, "community-operators-prod")
-		fmt.Printf("Sparse-cloning %s ...\n", repoURL)
-		if err := sparseClone(ctx, repoURL, sourceDir); err != nil {
+		fmt.Printf("Sparse-cloning %s ...\n", opts.repoURL)
+		if err := sparseClone(ctx, opts.repoURL, sourceDir); err != nil {
 			fatalf("sparse clone: %v", err)
 		}
 	}
@@ -203,27 +245,128 @@ func syncUpstreamCatalog(repoURL, sourceDir, outDir, rbacOutFile string, workers
 		"iamroleselectors.services.k8s.aws": true,
 	}
 
-	crdsDir := filepath.Join(outDir, "crds")
+	crdsDir := filepath.Join(opts.outDir, "crds")
 	ensureSharedCRDs(crdsDir, sharedCRDs)
 
-	results := processAllPackages(ctx, operatorsDir, pkgs, sharedNames, workers, skipDigest)
-	lf, keepFiles, totalCRDs := writeSyncedCRDs(results, crdsDir, commitSHA, sharedCRDs, len(pkgs))
-	pruneStaleCRDs(crdsDir, keepFiles)
+	results := processAllPackages(ctx, operatorsDir, pkgs, sharedNames, opts.workers, opts.skipDigest)
+	checkAllFlagDrift(results, opts.allowFlagDrift)
+
+	outPath := filepath.Join(opts.outDir, "lockfile.yaml")
+	prevLF, hasPrev := loadExistingLockfile(outPath)
+
+	lf, keepFiles, crdsChanged, totalCRDs := writeSyncedCRDs(results, crdsDir, commitSHA, sharedCRDs, len(pkgs))
+	pruned := pruneStaleCRDs(crdsDir, keepFiles)
+
+	lockfileChanged := !hasPrev || !lockfileContentEqual(&prevLF, &lf)
+	if !lockfileChanged && !crdsChanged && !pruned {
+		if opts.summaryOut != "" {
+			writeSummaryFile(opts.summaryOut, prevLF, prevLF, commitSHA, false)
+		}
+		fmt.Printf("Lockfile unchanged (%d services); skipping write to avoid no-op PR\n", len(lf.Services))
+		return
+	}
 
 	outBytes, err := yaml.Marshal(lf)
 	if err != nil {
 		fatalf("marshal lockfile: %v", err)
 	}
-	outPath := filepath.Join(outDir, "lockfile.yaml")
 	if err := os.WriteFile(outPath, outBytes, 0o644); err != nil {
 		fatalf("write %s: %v", outPath, err)
 	}
-	if err := writeDelegatedRBACMarkers(rbacOutFile, &lf); err != nil {
+	if err := writeDelegatedRBACMarkers(opts.rbacOutFile, &lf); err != nil {
 		fatalf("write delegated RBAC markers: %v", err)
+	}
+	if opts.summaryOut != "" {
+		writeSummaryFile(opts.summaryOut, prevLF, lf, commitSHA, true)
 	}
 
 	fmt.Printf("Wrote %s (%d services, %d service CRDs + %d shared CRDs) and %s\n",
-		outPath, len(lf.Services), totalCRDs, len(sharedCRDs), rbacOutFile)
+		outPath, len(lf.Services), totalCRDs, len(sharedCRDs), opts.rbacOutFile)
+}
+
+func loadExistingLockfile(path string) (lockfile.Lockfile, bool) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return lockfile.Lockfile{}, false
+	}
+	var lf lockfile.Lockfile
+	if err := yaml.Unmarshal(raw, &lf); err != nil {
+		return lockfile.Lockfile{}, false
+	}
+	return lf, true
+}
+
+func lockfileContentEqual(a, b *lockfile.Lockfile) bool {
+	return a.SchemaVersion == b.SchemaVersion &&
+		a.Cadence == b.Cadence &&
+		reflect.DeepEqual(a.SharedCRDs, b.SharedCRDs) &&
+		reflect.DeepEqual(a.Services, b.Services)
+}
+
+func checkAllFlagDrift(results []serviceParseResult, allow bool) {
+	var findings []string
+	for _, r := range results {
+		if len(r.unknownEnv) > 0 {
+			findings = append(findings, fmt.Sprintf("  - %s (%s): unrendered env vars in CSV args: %s",
+				r.service, r.entry.Version, strings.Join(r.unknownEnv, ", ")))
+		}
+	}
+	if len(findings) == 0 {
+		return
+	}
+	msg := "Upstream ACK CSV Deployment args reference env vars not rendered by internal/render/render.go:\n" +
+		strings.Join(findings, "\n") +
+		"\nUpdate internal/render/render.go and supportedControllerEnvVars before releasing."
+	if allow {
+		fmt.Fprintf(os.Stderr, "WARNING: %s\n", msg)
+		return
+	}
+	fatalf("%s", msg)
+}
+
+func writeSummaryFile(path string, prev, curr lockfile.Lockfile, commitSHA string, changed bool) {
+	var buf bytes.Buffer
+	fmt.Fprintf(&buf, "Automated lockfile sync from `redhat-openshift-ecosystem/community-operators-prod` (`%s`).\n\n",
+		shortSHA(commitSHA))
+	if !changed {
+		buf.WriteString("No ACK service versions, image digests, CRDs, or RBAC rules changed.\n")
+		_ = os.WriteFile(path, buf.Bytes(), 0o644)
+		return
+	}
+	var added, removed, bumped []string
+	for svc, entry := range curr.Services {
+		old, ok := prev.Services[svc]
+		if !ok {
+			added = append(added, fmt.Sprintf("- `%s` (`%s`)", svc, entry.Version))
+			continue
+		}
+		if old.Version != entry.Version || old.Image != entry.Image {
+			bumped = append(bumped, fmt.Sprintf("| `%s` | `%s` | `%s` |", svc, old.Version, entry.Version))
+		}
+	}
+	for svc := range prev.Services {
+		if _, ok := curr.Services[svc]; !ok {
+			removed = append(removed, fmt.Sprintf("- `%s`", svc))
+		}
+	}
+	slices.Sort(added)
+	slices.Sort(removed)
+	slices.Sort(bumped)
+
+	fmt.Fprintf(&buf, "**Pinned services:** %d\n\n", len(curr.Services))
+	if len(added) > 0 {
+		buf.WriteString("### New ACK Services\n" + strings.Join(added, "\n") + "\n\n")
+	}
+	if len(removed) > 0 {
+		buf.WriteString("### Removed ACK Services\n" + strings.Join(removed, "\n") + "\n\n")
+	}
+	if len(bumped) > 0 {
+		buf.WriteString("### Version Updates\n| Service | Previous | New |\n|---|---|---|\n")
+		buf.WriteString(strings.Join(bumped, "\n") + "\n\n")
+	}
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		fatalf("write summary %s: %v", path, err)
+	}
 }
 
 func discoverACKPackages(operatorsDir string) []string {
@@ -288,7 +431,7 @@ func writeSyncedCRDs(
 	crdsDir, commitSHA string,
 	sharedCRDs []string,
 	svcCap int,
-) (lockfile.Lockfile, map[string]bool, int) {
+) (lockfile.Lockfile, map[string]bool, bool, int) {
 	lf := lockfile.Lockfile{
 		SchemaVersion: "v1",
 		SourceCommit:  commitSHA,
@@ -303,6 +446,7 @@ func writeSyncedCRDs(
 	}
 	var errs []string
 	totalCRDs := 0
+	crdsChanged := false
 	for _, res := range results {
 		if res.err != nil {
 			errs = append(errs, fmt.Sprintf("%s: %v", res.service, res.err))
@@ -311,8 +455,13 @@ func writeSyncedCRDs(
 		lf.Services[res.service] = res.entry
 		for fname, raw := range res.crdFiles {
 			keepFiles[fname] = true
-			if err := os.WriteFile(filepath.Join(crdsDir, fname), raw, 0o644); err != nil {
-				errs = append(errs, fmt.Sprintf("write %s: %v", fname, err))
+			dst := filepath.Join(crdsDir, fname)
+			existing, readErr := os.ReadFile(dst)
+			if readErr != nil || !bytes.Equal(existing, raw) {
+				if err := os.WriteFile(dst, raw, 0o644); err != nil {
+					errs = append(errs, fmt.Sprintf("write %s: %v", fname, err))
+				}
+				crdsChanged = true
 			}
 			totalCRDs++
 		}
@@ -323,21 +472,24 @@ func writeSyncedCRDs(
 		}
 		os.Exit(1)
 	}
-	return lf, keepFiles, totalCRDs
+	return lf, keepFiles, crdsChanged, totalCRDs
 }
 
-func pruneStaleCRDs(crdsDir string, keepFiles map[string]bool) {
+func pruneStaleCRDs(crdsDir string, keepFiles map[string]bool) bool {
 	existingCRDs, err := os.ReadDir(crdsDir)
 	if err != nil {
 		fatalf("read %s: %v", crdsDir, err)
 	}
+	pruned := false
 	for _, e := range existingCRDs {
 		if !e.IsDir() && !keepFiles[e.Name()] {
 			if err := os.Remove(filepath.Join(crdsDir, e.Name())); err != nil {
 				fatalf("remove stale CRD %s: %v", e.Name(), err)
 			}
+			pruned = true
 		}
 	}
+	return pruned
 }
 
 // writeDelegatedRBACMarkers emits a generated Go file containing // +kubebuilder:rbac
@@ -525,7 +677,9 @@ func processPackage(
 	if len(deploys) == 0 || len(deploys[0].Spec.Template.Spec.Containers) == 0 {
 		return serviceParseResult{service: svc, err: fmt.Errorf("CSV has no controller container")}
 	}
-	imageRef := deploys[0].Spec.Template.Spec.Containers[0].Image
+	container := deploys[0].Spec.Template.Spec.Containers[0]
+	imageRef := container.Image
+	unknownEnv := detectUnknownArgEnvVars(container.Args)
 	if !skipDigest {
 		pinned, err := resolveImageDigest(ctx, imageRef)
 		if err != nil {
@@ -561,8 +715,29 @@ func processPackage(
 			NamespaceRules: nsRules,
 			ClusterRules:   clusterRules,
 		},
-		crdFiles: crdFiles,
+		crdFiles:   crdFiles,
+		unknownEnv: unknownEnv,
 	}
+}
+
+func detectUnknownArgEnvVars(args []string) []string {
+	seen := make(map[string]struct{})
+	var unknown []string
+	for _, a := range args {
+		for _, m := range envRefRe.FindAllStringSubmatch(a, -1) {
+			name := m[1]
+			if supportedControllerEnvVars[name] {
+				continue
+			}
+			if _, dup := seen[name]; dup {
+				continue
+			}
+			seen[name] = struct{}{}
+			unknown = append(unknown, name)
+		}
+	}
+	slices.Sort(unknown)
+	return unknown
 }
 
 func resolveImageDigest(ctx context.Context, imageRef string) (string, error) {

@@ -19,22 +19,25 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
           go-version-file: go.mod
       - name: Install skopeo
         run: sudo apt-get update && sudo apt-get install -y skopeo
       - name: Sync all ACK services from community-operators-prod
-        run: make sync-lockfile
-      - name: Verify lockfile, manifests, and tests
-        run: make manifests generate vet test
+        run: |
+          mkdir -p dist
+          go run ./cmd/lockfile-sync --summary-out dist/lockfile-sync-summary.md
+      - name: Verify lockfile, manifests, linters, and tests
+        run: |
+          make manifests generate vet test
+          make lint-config lint lint-api
       - name: Update single rolling PR
         uses: peter-evans/create-pull-request@v7
         with:
           branch: bot/weekly-ack-lockfile-sync
+          delete-branch: true
           commit-message: "chore(lockfile): sync pinned ACK service controllers"
           title: "chore(lockfile): weekly ACK service controller sync"
-          body: |
-            Automated weekly rolling lockfile sync from `redhat-openshift-ecosystem/community-operators-prod`.
-            Includes digest-pinned upstream ACK images, service RBAC, and embedded CRDs.
+          body-path: dist/lockfile-sync-summary.md

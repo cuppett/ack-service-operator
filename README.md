@@ -46,6 +46,16 @@ spec:
   - Cluster-wide (`CSV clusterPermissions`): read-only `deployments: [list]` for the overlap guard, non-deleting CRD SSA, and the delegated `*.services.k8s.aws` union (zero `bind`, `escalate`, or `*`).
 - **Manager egress lock-down:** Apply `config/network-policy/manager-egress-policy.yaml` in `ack-service-operator-system` to restrict manager egress to Kubernetes API server + DNS only (zero internet/AWS egress).
 
+## Documentation & Agent Skills
+
+- **[`docs/RELEASE.md`](docs/RELEASE.md)** — weekly lockfile sync, container-arg drift gating, release notes generation, and GHCR/SLSA release publishing.
+- **[`docs/MIGRATION.md`](docs/MIGRATION.md)** — zero-downtime runbook for migrating standalone `ack-*-controller` installations onto `ack-service-operator` (and rollback).
+- **Portable agent SOP skills (`skills/`):**
+  - `skills/release-prep/SKILL.md` — release audit, upstream changelog review, tagging, and GHCR verification.
+  - `skills/migrate-service/SKILL.md` — portable SOP for migrating a live ACK service controller.
+  - **Claude Code:** auto-discovered via symlinks in `.claude/skills/`.
+  - **Hermes Agent:** add `<repo>/skills` to `skills.external_dirs`.
+
 ## Releases & OLM Catalog
 
 Tagging a semantic release (`git tag -s v0.1.0 && git push origin v0.1.0`) runs `.github/workflows/release.yml`, which verifies build/tests/linters and publishes:

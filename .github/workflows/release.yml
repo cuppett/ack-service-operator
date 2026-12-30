@@ -52,6 +52,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Resolve release tag and image names
@@ -211,29 +212,14 @@ jobs:
           cp dist/catalog/configs/ack-service-operator/index.yaml dist/catalog-index.yaml
           cp internal/lockfile/lockfile.yaml dist/lockfile.yaml
 
-          SVC_COUNT=$(yq '.services | length' internal/lockfile/lockfile.yaml)
-          LOCK_COMMIT=$(yq -r '.sourceCommit // "unknown"' internal/lockfile/lockfile.yaml)
-          LOCK_UPDATED=$(yq -r '.updatedAt // "unknown"' internal/lockfile/lockfile.yaml)
-
-          cat > dist/release-notes.md <<EOF
-          ## ACK Service Operator ${TAG}
-
-          ### Digest-Pinned GHCR Images
-          - **Manager (\`amd64\`/\`arm64\`, Red Hat Hardened Images \`hi/static\`):** \`${MANAGER_REF}\`
-          - **OLM Bundle (\`registry+v1\`):** \`${BUNDLE_REF}\`
-          - **File-Based Catalog (\`amd64\`/\`arm64\`):** \`${CATALOG_REF}\`
-          - **Upgrade edge (\`replaces\`):** \`${REPLACES_CSV:-initial release}\`
-
-          ### Embedded Upstream ACK Lockfile
-          - **Pinned AWS services:** ${SVC_COUNT}
-          - **Source commit (\`community-operators-prod\`):** \`${LOCK_COMMIT}\`
-          - **Lockfile updated:** \`${LOCK_UPDATED}\`
-
-          ### Install on OpenShift (OwnNamespace two-namespace split)
-          \`\`\`bash
-          oc apply -f https://github.com/${REPO_FULL}/releases/download/${TAG}/ack-service-operator-install.yaml
-          \`\`\`
-          EOF
+          python3 hack/generate-release-notes.py \
+            --tag "$TAG" \
+            --repo "$REPO_FULL" \
+            --manager-ref "$MANAGER_REF" \
+            --bundle-ref "$BUNDLE_REF" \
+            --catalog-ref "$CATALOG_REF" \
+            --replaces "$REPLACES_CSV" \
+            --out dist/release-notes.md
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" --clobber \
